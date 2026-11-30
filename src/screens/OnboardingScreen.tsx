@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FontSize, Radius, makeStyles, useTheme } from '../constants/theme';
 import { Button } from '../components/ui';
 import { SENSITIVITY_DELTA } from '../constants/feedback';
+import { Mascot } from '../components/Mascot';
 import { useAppStore } from '../store';
 import { CalendarService } from '../services/calendar/CalendarService';
 import { NotificationService } from '../services/notification/NotificationService';
@@ -381,7 +382,9 @@ export function OnboardingScreen(_props: OnboardingScreenProps) {
       {step === 0 ? (
         <View>
           <View style={styles.introArea}>
-            <Text style={styles.introEmoji}>🌦️</Text>
+            <View style={styles.introMascot}>
+              <Mascot mood="happy" size={96} />
+            </View>
             <Text style={styles.introText}>
               날씨와 일정에 맞춰{'\n'}오늘 챙길 것들을 알려드려요.
             </Text>
@@ -593,8 +596,7 @@ const useStyles = makeStyles(({ Colors, Role, Shadow }) => ({
     alignItems: 'center',
     marginBottom: 28,
   },
-  introEmoji: {
-    fontSize: FontSize.display,
+  introMascot: {
     marginBottom: 12,
   },
   introText: {

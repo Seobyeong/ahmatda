@@ -2,6 +2,7 @@ import React from 'react';
 import { Linking, Modal, Pressable, Text, View } from 'react-native';
 import { ExternalLink, X } from 'lucide-react-native';
 import { FontSize, Radius, Space, makeStyles, useTheme } from '../constants/theme';
+import { Mascot } from './Mascot';
 import { useAppStore } from '../store';
 
 // 밖에서 물건을 잃어버렸을 때 — 찾을 수 있는 공식 창구로 바로 보낸다 (docs/결합-서비스-설계.md 2장).
@@ -39,6 +40,7 @@ export function LostItemContent({ onClose, label }: { onClose: () => void; label
   return (
     <>
       <View style={styles.header}>
+        <Mascot mood="oops" size={44} />
         <Text style={styles.title} accessibilityRole="header">
           {label ? `'${label}'을(를) 잃어버렸나요?` : '물건을 잃어버렸나요?'}
         </Text>

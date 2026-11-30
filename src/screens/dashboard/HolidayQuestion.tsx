@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { CalendarDays } from 'lucide-react-native';
+import { Mascot } from '../../components/Mascot';
 import { FontSize, Space, makeStyles, useTheme } from '../../constants/theme';
 import { scheduleOf, useAppStore } from '../../store';
 import {
@@ -70,7 +71,7 @@ export function HolidayQuestion({ now, onAddEvent }: { now: Date; onAddEvent?: (
   return (
     <Card style={styles.card}>
       <View style={styles.head}>
-        <CalendarDays size={18} color={Role.actionText} />
+        <Mascot mood="curious" size={36} />
         <Text style={styles.title} accessibilityRole="header">
           {day}은 {withIeyo(q.name)}{span ? ` · ${span}` : ''}
         </Text>

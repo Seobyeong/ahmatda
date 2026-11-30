@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, Text, View } from 'react-native';
-import { AlarmClock, CloudSun } from 'lucide-react-native';
+import { CloudSun } from 'lucide-react-native';
+import { Mascot } from './Mascot';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FontSize, Radius, Space, makeStyles, useTheme } from '../constants/theme';
 import { useAppStore } from '../store';
@@ -50,7 +51,7 @@ export function AlarmOverlay() {
     <Modal visible animationType="fade" onRequestClose={() => {}} statusBarTranslucent>
       <View style={[styles.screen, { paddingTop: insets.top + 48, paddingBottom: insets.bottom + Space.xxl }]}>
         <View style={styles.top}>
-          <AlarmClock size={28} color={Role.actionText} />
+          <Mascot mood="hurry" size={88} />
           <Text style={styles.clock} accessibilityRole="header">{hm}</Text>
           <Text style={styles.label}>{alarm?.label.trim() || '알람'}</Text>
         </View>
