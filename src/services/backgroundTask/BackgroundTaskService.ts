@@ -8,6 +8,7 @@ import { AiHintService } from '@/services/ai/AiHintService';
 import { AwayPlaceService } from '@/services/departure/AwayPlaceService';
 import { OutingLog } from '@/services/nightly/outingLog';
 import { NightlyService } from '@/services/nightly/NightlyService';
+import { TransitStatusService } from '@/services/transit/TransitStatusService';
 
 // iOS는 'com.transistorsoft.'로 시작하고 Info.plist BGTaskSchedulerPermittedIdentifiers에 있는 id만 돌린다.
 const DEPARTURE_TASK_ID = 'com.transistorsoft.ahmatda-departure-check';
@@ -89,6 +90,8 @@ export const BackgroundTaskService = {
     if (currentWindow(scheduleOf(useAppStore.getState()), new Date()) === null) return;
 
     await WifiMonitorService.checkOnce();
+    // 출발 알림 시각의 태스크·15분 폴링 — 버스 도착을 새로 받아 잠금화면·위젯을 맞춘다 (창 안에서만)
+    await TransitStatusService.refresh().catch(() => {});
   },
 
   // 오늘·내일 일정의 AI 해석을 미리 채운다 — 아침에 앱을 열 때 캐시가 이미 차 있게.

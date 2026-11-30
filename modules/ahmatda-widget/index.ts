@@ -4,6 +4,7 @@ import { requireOptionalNativeModule } from 'expo';
 
 interface AhmatdaWidgetNative {
   setSnapshot(json: string): void;
+  setTransit?(json: string): void;
   consumeLeaveNonce?(nonce: string): boolean;
   takePendingChecks?(): string;
 }
@@ -12,6 +13,15 @@ const native = requireOptionalNativeModule<AhmatdaWidgetNative>('AhmatdaWidget')
 
 export function setWidgetSnapshot(snapshot: object): void {
   native?.setSnapshot(JSON.stringify(snapshot));
+}
+
+// 버스 한 줄 — null이면 지운다. 모듈이 예전 빌드라 함수가 없으면 아무것도 안 한다.
+export function setWidgetTransit(view: { title: string; countdownTo: number | null; expiresAt: number } | null): void {
+  try {
+    native?.setTransit?.(view ? JSON.stringify(view) : '');
+  } catch {
+    // 위젯은 보조 표시 — 실패해도 조용히
+  }
 }
 
 // 위젯 [떠나기] 링크의 n이 위젯이 발급한 값이면 true (한 번만). 다른 앱이 보낸 링크, 최근 앱 목록에서

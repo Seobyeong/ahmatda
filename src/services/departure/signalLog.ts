@@ -83,6 +83,12 @@ export const SignalLog = {
         .then(({ HomecomingService }) => HomecomingService.noteHome(at))
         .catch(() => {});
     }
+    // 집 Wi-Fi에 다시 붙었으면(물건 가지러 돌아옴) 버스 알림을 다시 "언제 나가라"로
+    if (type === 'wifiReturn') {
+      done.then(() => import('@/services/transit/TransitStatusService'))
+        .then(({ TransitStatusService }) => TransitStatusService.resetToBefore())
+        .catch(() => {});
+    }
     return done;
   },
 

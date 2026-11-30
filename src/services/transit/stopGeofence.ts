@@ -9,6 +9,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import { SignalLog } from '../departure/signalLog';
+import { currentWindow } from '@/utils/schedule';
 import { HomeGeofence } from '../departure/homeGeofence';
 import { MIN_STOP_DISTANCE_M, STOP_RADIUS_M, walkSampleFrom } from './walkMeasure';
 import type { TransitStop } from './transit';
@@ -48,14 +49,22 @@ TaskManager.defineTask<GeofenceTaskData>(STOP_GEOFENCE_TASK, async ({ data, erro
     const raw = await AsyncStorage.getItem(REGISTERED_KEY);
     const registeredAt = raw ? (JSON.parse(raw).at as number) : 0;
     if (now - registeredAt < REGISTER_GRACE_MS) return;
-    const sec = walkSampleFrom(await SignalLog.getAll(), now);
-    if (sec === null) return;
 
     // 동적 import — store는 무겁고, 백그라운드에선 복원을 기다려야 한다
-    const { useAppStore, whenHydrated } = await import('@/store');
+    const { useAppStore, whenHydrated, scheduleOf } = await import('@/store');
     await whenHydrated();
     const route = useAppStore.getState().transitRoute;
     if (!route || route.stop.stationId !== data.region.identifier) return;
+
+    // 출발 감시 창 안에서 정류장에 닿았으면 버스 알림·위젯 줄은 할 일을 다 했다 — 오늘은 다시 띄우지 않는다.
+    // (창 밖에서 정류장 옆을 지나가는 건 버스를 타러 온 게 아니다)
+    if (currentWindow(scheduleOf(useAppStore.getState()), new Date(now))) {
+      const { TransitStatusService } = await import('./TransitStatusService');
+      await TransitStatusService.onArrived();
+    }
+
+    const sec = walkSampleFrom(await SignalLog.getAll(), now);
+    if (sec === null) return;
     // 하루 한 번 표시(lastSampleDate)는 기록과 같은 저장 값에 들어간다 — 따로 두면 저장이 끝나기 전에
     // 프로세스가 죽을 때 "오늘 쟀음"만 남고 기록은 사라진다
     useAppStore.getState().recordWalkSample(sec, today(now));

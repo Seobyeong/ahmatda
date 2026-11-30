@@ -11,6 +11,7 @@ import { FontSize, Radius, Space, makeStyles, useTheme } from '../../constants/t
 import { scheduleOf, useAppStore } from '../../store';
 import { currentWindow } from '../../utils/schedule';
 import { TransitService } from '../../services/transit/TransitService';
+import { TransitStatusService } from '../../services/transit/TransitStatusService';
 import {
   adviseLeave,
   formatDuration,
@@ -57,6 +58,8 @@ export function TransitCard({ style }: { style?: StyleProp<ViewStyle> }) {
       const result = await TransitService.getArrivals(route.stop);
       if (currentStop.current !== requestedFor) return;
       setSnapshot(result);
+      // 같은 결과로 잠금화면 알림·홈 위젯도 맞춘다 (감시 창 안일 때만, 추가 조회 없음)
+      TransitStatusService.publish(route.stop, result).catch(() => {});
       setFailed(false);
     } catch {
       setFailed(true);

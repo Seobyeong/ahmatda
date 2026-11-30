@@ -215,3 +215,63 @@ export function formatDuration(sec: number): string {
   if (m >= 10 || r < 15) return `${m}분`;
   return r >= 45 ? `${m + 1}분` : `${m}분 30초`;
 }
+
+// ── 앱 밖 표시(잠금화면 알림·홈 위젯) ──
+// 같은 판단을 짧게 줄인다. 카운트다운은 시스템 시계(Chronometer)가 세므로 "언제까지"만 넘긴다 —
+// 앱이 꺼져 있어도 남은 시간이 줄어든다. 정류장 이름은 넣지 않는다: 잠금화면은 남이 볼 수 있고,
+// 집 근처 정류장 이름은 사는 곳을 알려준다.
+
+export type StatusMode = 'before' | 'enroute'; // 나가기 전 / 집을 나선 뒤(정류장 가는 중)
+
+export interface TransitStatusView {
+  title: string;
+  body: string;
+  countdownTo: number | null; // ms — 이 시각까지 거꾸로 센다 (없으면 시계 없음)
+  expiresAt: number;          // ms — 이 뒤엔 낡은 정보라 내린다
+}
+
+function clock(ms: number): string {
+  const d = new Date(ms);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+// 정보가 없을 때도 이만큼은 남겨 둔다 (다음 새로 고침까지)
+const NO_BUS_TTL_MS = 10 * 60_000;
+// 나갈 시각이 지나도 이만큼은 둔다 — 계산에 버스 일찍 오는 여유 1분이 들어 있어 그 안엔 아직 탈 수 있다.
+// 그 뒤엔 내린다: 지난 "몇 시에 나가면"과 거꾸로 넘어간(음수) 시계가 남지 않게.
+const LEAVE_GRACE_MS = EARLY_BUS_MARGIN_SEC * 1000;
+// 남은 시간이 이보다 짧으면 시계를 달지 않는다 (곧 음수가 된다) — "지금 나가면"이면 충분하다
+const MIN_COUNTDOWN_MS = 30_000;
+
+export function transitStatusView(advice: LeaveAdvice, mode: StatusMode, fetchedAt: number): TransitStatusView {
+  const now = advice.computedAt;
+  const asOf = `${clock(fetchedAt)} 기준`;
+  const t = advice.target;
+
+  if (mode === 'enroute') {
+    // 집을 나섰으면 "언제 나가라"는 의미가 없다 — 가장 먼저 오는 탈 만한 차까지 센다
+    const next = advice.runFor ?? t;
+    if (!next) return { title: '곧 탈 버스 정보가 없어요', body: asOf, countdownTo: null, expiresAt: now + NO_BUS_TTL_MS };
+    const etaAt = now + next.etaSec * 1000;
+    return {
+      title: `${next.lineName}번 ${formatDuration(next.etaSec)} 후 도착`,
+      body: `${clock(etaAt)} 도착 예정 · ${asOf}`,
+      countdownTo: etaAt,
+      expiresAt: etaAt,
+    };
+  }
+
+  if (!t) {
+    const run = advice.runFor ? ` · 뛰면 ${advice.runFor.lineName}번(${formatDuration(advice.runFor.etaSec)} 후)` : '';
+    return { title: '곧 탈 수 있는 버스 정보가 없어요', body: `${asOf}${run}`, countdownTo: null, expiresAt: now + NO_BUS_TTL_MS };
+  }
+  const leaveAt = now + Math.max(0, t.leaveInSec) * 1000;
+  const etaAt = now + t.etaSec * 1000;
+  const run = advice.runFor ? ` · 서두르면 ${advice.runFor.lineName}번(${formatDuration(advice.runFor.etaSec)} 후)도` : '';
+  return {
+    title: advice.status === 'leaveNow' ? `지금 나가면 ${t.lineName}번 탄다` : `${clock(leaveAt)}에 나가면 ${t.lineName}번 탄다`,
+    body: `버스 ${clock(etaAt)} 도착 · 느린 걸음 기준${run} · ${asOf}`,
+    countdownTo: leaveAt - now >= MIN_COUNTDOWN_MS ? leaveAt : null,
+    expiresAt: leaveAt + LEAVE_GRACE_MS,
+  };
+}

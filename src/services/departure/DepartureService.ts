@@ -19,6 +19,7 @@ import { decideDeparture, WIFI_FALLBACK_MS, type DepartureSignal, type SignalAva
 import { SignalLog } from './signalLog';
 import { HomeGeofence } from './homeGeofence';
 import { markOutingToday } from '@/services/nightly/outingLog';
+import { TransitStatusService } from '@/services/transit/TransitStatusService';
 import { currentHomeWifi, peekHomeWifi } from '@/services/wifi/homeWifi';
 import { getWalkingStarts, hasMotionPermission, isMotionSupported } from '../../../modules/ahmatda-motion';
 
@@ -113,6 +114,8 @@ async function evaluateOnce(): Promise<ChecklistItem[] | null> {
 
   // 집을 나섰으니 잠금화면 출발 상태는 내린다 (다 챙기고 나간 날도 포함)
   await NotificationService.clearDepartureStatus();
+  // 버스 알림은 남기되 "몇 분 뒤 도착"으로 바꾼다 — 정류장 가는 길에 볼 수 있게. 기다리지 않는다.
+  TransitStatusService.onDeparted().catch(() => {});
 
   // 앱을 오늘 한 번도 안 열었으면 checklist는 아직 어제 것이다. 그대로 쓰면 어제 항목으로 알리고
   // 어제 라벨을 오늘 "놓침"으로 기록한다. buildChecklist가 아니라 startNewDay인 이유는

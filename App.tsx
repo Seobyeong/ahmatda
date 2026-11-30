@@ -31,6 +31,7 @@ import { HomeGeofence } from '@/services/departure/homeGeofence';
 import { AwayPlaceService } from '@/services/departure/AwayPlaceService';
 // 정류장 지오펜스 태스크 정의 — 집 → 정류장 도보 시간 자동 측정 (같은 이유로 최상위 import)
 import { StopGeofence } from '@/services/transit/stopGeofence';
+import { TransitStatusService } from '@/services/transit/TransitStatusService';
 
 // 백그라운드 이벤트 핸들러 등록 (앱 실행 전 최상단에 등록 필수)
 notifee.onBackgroundEvent(async ({ type, detail }) => {
@@ -112,8 +113,14 @@ export default function App() {
     whenHydrated().then(() => StopGeofence.sync(useAppStore.getState().transitRoute?.stop ?? null)).catch(() => {});
     // 버스 정류장을 바꾸거나 지우면 정류장 지오펜스도 맞춘다
     const unsubStop = useAppStore.subscribe((s, prev) => {
+      if (s.transitRoute === prev.transitRoute) return;
       if (s.transitRoute?.stop.stationId !== prev.transitRoute?.stop.stationId) {
         StopGeofence.sync(s.transitRoute?.stop ?? null);
+        // 예전 정류장의 알림·위젯 줄을 내리고, 창 안이면 새 정류장으로 다시 띄운다
+        TransitStatusService.clear().then(() => TransitStatusService.refresh()).catch(() => {});
+      } else {
+        // 같은 정류장에서 노선·도보 시간만 바뀜 — 30초 안이면 조회 캐시로 다시 그린다
+        TransitStatusService.refresh().catch(() => {});
       }
     });
     // 공휴일 목록 — 필요한 해만, 30일에 한 번 (실패해도 조용히 넘어간다).

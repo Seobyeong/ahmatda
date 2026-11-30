@@ -6,6 +6,7 @@ import {
   parseGyeonggiArrivals,
   parseSeoulArrMsg,
   parseSeoulArrivals,
+  transitStatusView,
   typicalWalkSec,
   WALK_SAMPLE_LIMIT,
   worstWalkSec,
@@ -161,5 +162,46 @@ describe('formatDuration', () => {
     expect(formatDuration(100)).toBe('1분 30초');
     expect(formatDuration(170)).toBe('3분');
     expect(formatDuration(725)).toBe('12분');
+  });
+});
+
+describe('transitStatusView', () => {
+  // 2026-12-01 08:00:00 (로컬)
+  const now = new Date(2026, 11, 1, 8, 0, 0).getTime();
+  const walk = { worstSec: 300, typicalSec: 240 };
+  const advise = (eta: number[]) =>
+    adviseLeave({ fetchedAt: now, lines: [{ lineId: 'a', lineName: '472', etaSec: eta }] }, ['a'], walk, now);
+
+  it('나가기 전: 나갈 시각까지 센다', () => {
+    const v = transitStatusView(advise([900]), 'before', now);
+    expect(v.title).toBe('08:09에 나가면 472번 탄다');
+    expect(v.countdownTo).toBe(now + 540_000);
+    // 나갈 시각 + 1분 뒤엔 내린다 (음수 시계·지난 시각이 남지 않게)
+    expect(v.expiresAt).toBe(now + 600_000);
+    expect(v.body).toContain('08:15 도착');
+    expect(v.body).toContain('08:00 기준');
+  });
+
+  it('곧 나가야 하면 "지금", 30초도 안 남았으면 시계 없이', () => {
+    expect(transitStatusView(advise([400]), 'before', now).title).toBe('지금 나가면 472번 탄다');
+    const v = transitStatusView(advise([370]), 'before', now);
+    expect(v.countdownTo).toBeNull();
+    expect(v.expiresAt).toBe(now + 70_000);
+  });
+
+  it('서두르면 탈 차를 덧붙인다', () => {
+    expect(transitStatusView(advise([330, 1200]), 'before', now).body).toContain('서두르면 472번');
+  });
+
+  it('집을 나선 뒤에는 먼저 오는 차까지 센다', () => {
+    const v = transitStatusView(advise([330, 1200]), 'enroute', now);
+    expect(v.title).toBe('472번 5분 30초 후 도착');
+    expect(v.countdownTo).toBe(now + 330_000);
+  });
+
+  it('차가 없으면 시계 없이 잠깐만', () => {
+    const v = transitStatusView(advise([]), 'before', now);
+    expect(v.countdownTo).toBeNull();
+    expect(v.expiresAt).toBe(now + 10 * 60_000);
   });
 });

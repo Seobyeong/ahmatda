@@ -21,6 +21,12 @@ class AhmatdaWidgetModule : Module() {
       DepartureWidgetProvider.updateAll(context)
     }
 
+    // 버스 한 줄 (JSON {title, countdownTo, expiresAt}, 빈 문자열이면 지움) — DepartureWidgetProvider.setTransit
+    Function("setTransit") { json: String ->
+      val context = appContext.reactContext ?: return@Function
+      DepartureWidgetProvider.setTransit(context, json)
+    }
+
     // 위젯 물건 줄 [챙김]으로 쌓인 것 — JSON 배열 [{label, date}]. 가져가면 비운다 (WidgetCheckReceiver).
     Function("takePendingChecks") {
       val context = appContext.reactContext ?: return@Function "[]"

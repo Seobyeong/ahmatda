@@ -18,6 +18,7 @@ import {
 } from '@/utils/schedule';
 import { AlarmService } from '@/services/alarm/AlarmService';
 import { isAlarmNotificationId } from '@/utils/alarms';
+import { TRANSIT_REFRESH_ACTION, TransitStatusService } from '@/services/transit/TransitStatusService';
 
 const CHANNEL_REMINDER  = 'ahmatda-reminder';
 const CHANNEL_CHECKLIST = 'ahmatda-checklist';
@@ -243,6 +244,7 @@ export const NotificationService = {
     // 알림 설정에 빈 항목으로 남지 않게 지운다 (없으면 아무 일도 안 한다).
     await notifee.deleteChannel(LEGACY_CHANNEL_FEEDBACK);
     await AlarmService.setupChannel();
+    await TransitStatusService.setupChannel();
   },
 
   // 정확한 알람(SCHEDULE_EXACT_ALARM) 권한 상태 확인.
@@ -591,6 +593,16 @@ export async function handleNotificationEvent(
     } else if (type === EventType.DELIVERED || type === EventType.PRESS) {
       AlarmService.onRing(detail.notification);
     }
+    return;
+  }
+
+  // 버스 — 출발 알림이 울리는 순간 버스 도착을 받아 잠금화면에 띄운다(정류장을 등록했으면).
+  // 기다리지 않는다: 출발 알림 처리(다른 이벤트)를 늦추지 않게. 알림의 [새로 고침]은 앱을 열지 않고 다시 조회.
+  if (type === EventType.DELIVERED && (notificationId ?? '').startsWith(DEPARTURE_ALERT_PREFIX)) {
+    TransitStatusService.refresh().catch(() => {});
+  }
+  if (type === EventType.ACTION_PRESS && detail.pressAction?.id === TRANSIT_REFRESH_ACTION) {
+    await TransitStatusService.refresh({ force: true }).catch(() => {});
     return;
   }
 

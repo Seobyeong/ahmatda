@@ -1,5 +1,6 @@
 package expo.modules.ahmatdawidget
 
+import android.app.AlarmManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -7,6 +8,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.os.SystemClock
 import android.widget.RemoteViews
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -25,6 +28,15 @@ import java.util.Locale
 //   - 시스템이 주기 갱신(30분)으로 그 사이 다시 그려도 바로 전 값 하나는 받아준다 (탭과 갱신이 겹친 경우).
 class DepartureWidgetProvider : AppWidgetProvider() {
 
+  // 버스 줄이 낡는 시각의 알람 — [떠나기] 발급값은 그대로 두고 다시 그린다
+  override fun onReceive(context: Context, intent: Intent) {
+    if (intent.action == ACTION_TRANSIT_EXPIRED) {
+      redrawKeepingNonce(context)
+      return
+    }
+    super.onReceive(context, intent)
+  }
+
   override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
     // 일부 위젯만 갱신하라고 와도 전부 다시 그린다 — 발급값이 바뀌면 모든 위젯의 [떠나기]가 같은 값을 가져야 한다.
     updateAll(context)
@@ -33,6 +45,9 @@ class DepartureWidgetProvider : AppWidgetProvider() {
   companion object {
     const val PREFS = "ahmatda_widget"
     const val KEY_SNAPSHOT = "departure_snapshot"
+    // 버스 한 줄 {title, countdownTo, expiresAt} — JS TransitStatusService가 쓴다 (출발 요약과 따로 갱신된다)
+    const val KEY_TRANSIT = "transit_status"
+    const val ACTION_TRANSIT_EXPIRED = "expo.modules.ahmatdawidget.TRANSIT_EXPIRED"
     const val LEAVE_LINK = "ahmatda://leave"
     private const val KEY_LEAVE_NONCE = "leave_nonce"
     private const val KEY_LEAVE_NONCE_PREV = "leave_nonce_prev"
@@ -53,6 +68,33 @@ class DepartureWidgetProvider : AppWidgetProvider() {
     private fun renderAll(context: Context, manager: AppWidgetManager, ids: IntArray) {
       if (ids.isEmpty()) return
       val nonce = issueNonce(context)
+      ids.forEach { render(context, manager, it, nonce) }
+    }
+
+    // 버스 줄을 쓰고 다시 그린다. 정보가 낡는 시각(expiresAt)에 한 번 더 그려 줄을 내린다 —
+    // 앱이 꺼져 있어도 지난 버스가 위젯에 남지 않게. 정확할 필요는 없어 inexact 알람을 쓴다(권한 불필요).
+    fun setTransit(context: Context, json: String?) {
+      val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+      if (json.isNullOrEmpty()) prefs.edit().remove(KEY_TRANSIT).apply()
+      else prefs.edit().putString(KEY_TRANSIT, json).apply()
+      // 버스 줄은 1분마다 바뀔 수 있다 — 그때마다 [떠나기] 발급값을 새로 내면 그 사이 누른 탭이 거절된다
+      redrawKeepingNonce(context)
+
+      val expiresAt = json?.let { runCatching { JSONObject(it).optLong("expiresAt") }.getOrNull() } ?: 0L
+      val alarms = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+      val refresh = Intent(context, DepartureWidgetProvider::class.java).apply { action = ACTION_TRANSIT_EXPIRED }
+      val pending = PendingIntent.getBroadcast(context, 200, refresh, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+      if (expiresAt > System.currentTimeMillis()) alarms.set(AlarmManager.RTC, expiresAt + 1000, pending)
+      else alarms.cancel(pending)
+    }
+
+    // 지금 발급값으로 다시 그린다 (없으면 그때만 새로 발급)
+    private fun redrawKeepingNonce(context: Context) {
+      val manager = AppWidgetManager.getInstance(context)
+      val ids = manager.getAppWidgetIds(ComponentName(context, DepartureWidgetProvider::class.java))
+      if (ids.isEmpty()) return
+      val current = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_LEAVE_NONCE, null)
+      val nonce = current ?: issueNonce(context)
       ids.forEach { render(context, manager, it, nonce) }
     }
 
@@ -97,6 +139,27 @@ class DepartureWidgetProvider : AppWidgetProvider() {
       return true
     }
 
+    // 버스 줄 — 낡았으면(expiresAt 지남) 숨긴다. 남은 시간은 Chronometer가 센다 (기준은 부팅 후 경과 시간).
+    private fun renderTransit(context: Context, views: RemoteViews) {
+      val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_TRANSIT, null)
+      val transit = raw?.let { runCatching { JSONObject(it) }.getOrNull() }
+      val now = System.currentTimeMillis()
+      if (transit == null || transit.optLong("expiresAt") <= now) {
+        views.setViewVisibility(R.id.widget_bus_row, android.view.View.GONE)
+        return
+      }
+      views.setViewVisibility(R.id.widget_bus_row, android.view.View.VISIBLE)
+      views.setTextViewText(R.id.widget_bus_text, transit.optString("title"))
+      val countdownTo = transit.optLong("countdownTo", 0L)
+      if (countdownTo > now && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+        views.setViewVisibility(R.id.widget_bus_timer, android.view.View.VISIBLE)
+        views.setChronometer(R.id.widget_bus_timer, SystemClock.elapsedRealtime() + (countdownTo - now), null, true)
+        views.setChronometerCountDown(R.id.widget_bus_timer, true)
+      } else {
+        views.setViewVisibility(R.id.widget_bus_timer, android.view.View.GONE)
+      }
+    }
+
     private fun render(context: Context, manager: AppWidgetManager, id: Int, nonce: String) {
       val views = RemoteViews(context.packageName, R.layout.ahmatda_departure_widget)
 
@@ -113,6 +176,8 @@ class DepartureWidgetProvider : AppWidgetProvider() {
         views.setTextViewText(R.id.widget_title, snapshot!!.optString("title"))
         views.setTextViewText(R.id.widget_detail, snapshot.optString("detail"))
       }
+
+      renderTransit(context, views)
 
       // 물건 줄 — 오늘 요약일 때만. 없는 줄은 숨긴다.
       val checkable = if (fresh) snapshot!!.optJSONArray("checkable") else null

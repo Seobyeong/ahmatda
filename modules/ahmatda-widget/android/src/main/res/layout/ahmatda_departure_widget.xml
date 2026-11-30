@@ -59,6 +59,35 @@
       android:textStyle="bold" />
   </LinearLayout>
 
+  <!-- 버스 한 줄 — "08:09에 나가면 472번 탄다" + 남은 시간(시스템 시계가 센다, 앱이 꺼져 있어도) -->
+  <LinearLayout
+    android:id="@+id/widget_bus_row"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="8dp"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:visibility="gone">
+    <TextView
+      android:id="@+id/widget_bus_text"
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_weight="1"
+      android:maxLines="1"
+      android:ellipsize="end"
+      android:textColor="#1e293b"
+      android:textSize="14sp"
+      android:textStyle="bold" />
+    <Chronometer
+      android:id="@+id/widget_bus_timer"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_marginStart="8dp"
+      android:textColor="#4f46e5"
+      android:textSize="14sp"
+      android:textStyle="bold" />
+  </LinearLayout>
+
   <LinearLayout
     android:id="@+id/widget_item_row_0"
     android:layout_width="match_parent"
