@@ -29,6 +29,8 @@ import { HolidayService } from '@/services/holiday/HolidayService';
 import { HomeGeofence } from '@/services/departure/homeGeofence';
 // 집 밖 장소 지오펜스 태스크 정의 (같은 이유로 최상위 import)
 import { AwayPlaceService } from '@/services/departure/AwayPlaceService';
+// 정류장 지오펜스 태스크 정의 — 집 → 정류장 도보 시간 자동 측정 (같은 이유로 최상위 import)
+import { StopGeofence } from '@/services/transit/stopGeofence';
 
 // 백그라운드 이벤트 핸들러 등록 (앱 실행 전 최상단에 등록 필수)
 notifee.onBackgroundEvent(async ({ type, detail }) => {
@@ -107,6 +109,13 @@ export default function App() {
     // 집 지오펜스도 같은 이유로 맞춘다 (위치 '항상 허용'을 설정에서 켜고 돌아오는 경우).
     syncWalkingDetection();
     HomeGeofence.sync();
+    whenHydrated().then(() => StopGeofence.sync(useAppStore.getState().transitRoute?.stop ?? null)).catch(() => {});
+    // 버스 정류장을 바꾸거나 지우면 정류장 지오펜스도 맞춘다
+    const unsubStop = useAppStore.subscribe((s, prev) => {
+      if (s.transitRoute?.stop.stationId !== prev.transitRoute?.stop.stationId) {
+        StopGeofence.sync(s.transitRoute?.stop ?? null);
+      }
+    });
     // 공휴일 목록 — 필요한 해만, 30일에 한 번 (실패해도 조용히 넘어간다).
     HolidayService.refresh();
     // 알람이 울리는 중에 앱이 열렸으면(잠금화면 전체 화면 · 알림 탭) 알람 창을 띄운다.
@@ -119,6 +128,7 @@ export default function App() {
         applyWidgetChecks().catch(() => {});
         syncWalkingDetection();
         HomeGeofence.sync();
+        StopGeofence.sync(useAppStore.getState().transitRoute?.stop ?? null);
         AwayPlaceService.tick();
         HolidayService.refresh();
         OutingLog.observeWifi().then(() => NightlyService.plan());
@@ -168,7 +178,7 @@ export default function App() {
     Linking.getInitialURL().then(onUrl).catch(() => {});
     const urlSub = Linking.addEventListener('url', ({ url }) => { onUrl(url).catch(() => {}); });
 
-    return () => { unsubscribe(); appStateSub.remove(); urlSub.remove(); removeWalkingListener(); removeDepartedListener(); DepartureService.cancelRecheck(); };
+    return () => { unsubscribe(); unsubStop(); appStateSub.remove(); urlSub.remove(); removeWalkingListener(); removeDepartedListener(); DepartureService.cancelRecheck(); };
   }, []);
 
   const tripsSignature = useAppStore((s) => s.trips.map((t) => `${t.start}:${t.name}:${t.items.filter((i) => !i.checked).length}`).join('|'));

@@ -72,7 +72,7 @@ export const WifiMonitorService = {
       const presence = await observeHomeWifi();
       // 'unknown'이면 아무것도 기록하지 않는다 — 위치 권한이 잠깐 빠진 걸 이탈로 적으면
       // 집 소파에서 안전장치가 울린다. 같은 상태가 이어지면 기록은 처음 시각을 유지한다.
-      if (presence === 'away') await SignalLog.record('wifiExit');
+      if (presence === 'away') await SignalLog.record('wifiExit', Date.now(), { polled: true });
       if (presence === 'home') await SignalLog.record('wifiReturn');
     }
     // 집 Wi-Fi가 없어도 걷기·위치로 판정할 수 있다.

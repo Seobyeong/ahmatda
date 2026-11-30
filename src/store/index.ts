@@ -13,6 +13,7 @@ import { EMPTY_HOLIDAY_CACHE, type HolidayCache } from '../services/holiday/Holi
 import { getUmbrellaBadge } from '../services/weather/forecastDate';
 import { CUSTOM_TEXT_MAX } from '../constants/alertVoices';
 import type { Alarm } from '../utils/alarms';
+import { addWalkSample, type TransitRoute } from '../services/transit/transit';
 import { isOneOff, isRoutineActiveOn, pruneExpiredOneOffs } from '../utils/routines';
 import { migrateV0toV1, migrateV1toV2, seedUpdatedAt } from './migrations';
 import { ManualPurpose, isManualPurposeToday, restoredPurposeState } from './manualPurpose';
@@ -74,6 +75,8 @@ interface AppState {
   restDays: string[];
   // 여행·며칠 외출 짐 목록 (C5) — 일상 체크리스트와 따로
   trips: Trip[];
+  // 기억한 버스 경로 — 집 근처 정류장 + 타는 노선 + 도보 시간 (docs/경로-기억-설계.md 10장)
+  transitRoute: TransitRoute | null;
 
   // AI 연결 (선택 기능) — 기기 로컬 전용
   ai: AiState;
@@ -250,6 +253,8 @@ interface AppActions {
   setHomeBssid: (bssid: string) => void;
   setSensitivity: (level: 1 | 2 | 3 | 4 | 5) => void;
   setMapApp: (app: MapApp) => void;
+  setTransitRoute: (route: Omit<TransitRoute, 'updatedAt'> | null) => void;
+  recordWalkSample: (sec: number, date: string) => void;
   setAlertVoice: (voice: AlertVoiceId) => void;
   setAccentColor: (accent: AccentId) => void;
   setCustomAlertText: (text: string) => void;
@@ -460,6 +465,7 @@ const defaultState: AppState = {
   packedDays: [],
   restDays: [],
   trips: [],
+  transitRoute: null,
 
   ai: {
     enabled: false,
@@ -1063,6 +1069,15 @@ export const useAppStore = create<AppStore>()(
 
       setSensitivity: (level) => set((state) => patchSettings(state, { sensitivityLevel: level })),
       setMapApp: (app) => set((state) => patchSettings(state, { mapApp: app })),
+      setTransitRoute: (route) => set({ transitRoute: route ? { ...route, updatedAt: Date.now() } : null }),
+      recordWalkSample: (sec, date) => set((state) => !state.transitRoute || state.transitRoute.lastSampleDate === date ? {} : {
+        transitRoute: {
+          ...state.transitRoute,
+          walkSamplesSec: addWalkSample(state.transitRoute.walkSamplesSec, sec),
+          lastSampleDate: date,
+          updatedAt: Date.now(),
+        },
+      }),
       setAlertVoice: (voice) => set((state) => patchSettings(state, { alertVoice: voice })),
       setAccentColor: (accent) => set((state) => patchSettings(state, { accentColor: accent })),
       setCustomAlertText: (text) =>
@@ -1359,6 +1374,8 @@ export const useAppStore = create<AppStore>()(
         restDays: state.restDays,
         // 여행 짐 — 이름·날짜·목적지와 짐 이름만
         trips: state.trips,
+        // 버스 경로 — 정류장·노선 id와 도보 시간 기록(초 숫자)만. 이동 경로는 저장하지 않는다.
+        transitRoute: state.transitRoute,
         // 같은 날 앱이 재시작돼도(기기 재부팅, 강제 종료 등) 오늘 이미 준 피드백을
         // 기억해야 applyFeedback의 재선택 방지 로직이 제대로 동작한다.
         todayFeedback: state.todayFeedback,

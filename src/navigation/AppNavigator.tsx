@@ -8,7 +8,7 @@ import { OnboardingScreen } from '@/screens/OnboardingScreen';
 import { DashboardScreen } from '@/screens/DashboardScreen';
 import { SettingsScreen } from '@/screens/SettingsScreen';
 
-export type SettingsSection = 'time' | 'checklist' | 'weather' | 'departure' | 'display' | 'connect' | 'advanced';
+export type SettingsSection = 'time' | 'checklist' | 'weather' | 'departure' | 'transit' | 'display' | 'connect' | 'advanced';
 
 export type RootStackParamList = {
   Onboarding: undefined;

@@ -60,6 +60,9 @@ export interface DepartureSignal {
   type: DepartureSignalType;
   at: number; // epoch ms
   onHomeWifi?: true; // locationExit만 — 들어온 순간 집 Wi-Fi에 붙어 있었음 (규칙 7)
+  // wifiExit만 — 백그라운드 폴링이 뒤늦게 본 이탈(시각이 실제보다 최대 15분 늦음). 판정엔 그대로 쓰고,
+  // 시각이 정확해야 하는 도보 시간 측정(transit/walkMeasure.ts)만 거른다.
+  polled?: true;
 }
 
 // 판정하는 순간의 집 Wi-Fi 상태 (wifi/presence.ts의 HomePresence와 같은 값)

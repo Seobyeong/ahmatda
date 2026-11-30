@@ -32,6 +32,14 @@
 		<false/>
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
+		<key>NSExceptionDomains</key>
+		<dict>
+			<key>ws.bus.go.kr</key>
+			<dict>
+				<key>NSExceptionAllowsInsecureHTTPLoads</key>
+				<true/>
+			</dict>
+		</dict>
 	</dict>
 	<key>NSCalendarsUsageDescription</key>
 	<string>일정에서 목적과 준비물을 파악하고, 앱에서 추가한 일정을 캘린더에 넣기 위해 캘린더 접근 권한이 필요해요.</string>

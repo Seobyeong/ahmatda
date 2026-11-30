@@ -42,6 +42,7 @@ import { Toast } from '../components/Toast';
 import { ALERT_PREFERENCE_CHOICES, COMMUTE_CHOICES, isAwayPlaceAlertOn } from '../constants/preferences';
 import { hasMotionPermission, isMotionSupported, requestMotionPermission, syncWalkingDetection } from '../../modules/ahmatda-motion';
 import type { FeedbackType, MapApp } from '../types';
+import { TransitSettings } from '../components/TransitSettings';
 
 const FEEDBACK_LABELS: Record<FeedbackType, string> = {
   cold: '추웠음',
@@ -63,6 +64,7 @@ const SECTIONS: { id: SettingsSection; title: string }[] = [
   { id: 'checklist', title: '내 체크리스트' },
   { id: 'weather', title: '날씨 · 체감온도' },
   { id: 'departure', title: '외출 감지' },
+  { id: 'transit', title: '버스' },
   { id: 'display', title: '화면' },
   { id: 'connect', title: '연결' },
   { id: 'advanced', title: '고급' },
@@ -183,6 +185,7 @@ export function SettingsScreen() {
   const disabledPurposeItems = useAppStore((s) => s.userSettings.disabledPurposeItems);
   const customKeywords = useAppStore((s) => s.userSettings.customKeywords);
   const mapApp = useAppStore((s) => s.userSettings.mapApp);
+  const transitRoute = useAppStore((s) => s.transitRoute);
   const purposeId = useAppStore((s) => s.purposeId);
   // "내 루틴"은 반복 항목만 — 특정 날짜 1회 항목은 다음 외출 준비 화면에서 다룬다.
   // (여기서 요일을 고르면 OR 조건이 붙어 매주 나타나 버린다.)
@@ -396,6 +399,7 @@ export function SettingsScreen() {
       case 'checklist': return `루틴 ${permanentRoutines.length}개 · 날씨·목적 준비물`;
       case 'weather': return `체감온도 보정 ${deltaLabel}°C`;
       case 'departure': return `집 Wi-Fi ${homeBssid ? '등록됨' : '미등록'} · 집 위치 ${hasHome ? '등록됨' : '미등록'}`;
+      case 'transit': return transitRoute ? `${transitRoute.stop.name} · ${transitRoute.lines.map((l) => l.name).join(', ')}` : '정류장 미등록';
       case 'display': return '앱 색상';
       case 'connect': return `캘린더 ${calendarConnected ? '연결됨' : '권한 없음'} · 길찾기 앱 · 분실물`;
       case 'advanced': return `AI 일정 해석 ${aiHasKey ? (ai.enabled ? '켜짐' : '꺼짐') : '키 없음'} · 진단 화면`;
@@ -776,6 +780,11 @@ export function SettingsScreen() {
             </Pressable>
           )}
         </View>
+
+        </>) : null}
+
+        {show('transit') ? (<>
+        <TransitSettings titleStyle={[styles.sectionTitle, styles.sectionTitleFirst]} />
 
         </>) : null}
 

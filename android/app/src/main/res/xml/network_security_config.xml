@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  서울시 버스정보 API(ws.bus.go.kr)는 http만 받는다 (2026-11-30 https 연결 실패 확인).
+  Android 9+는 평문 http를 기본으로 막으므로 이 한 곳만 예외로 둔다. 나머지는 그대로 https만.
+  debug·debugOptimized는 Metro(로컬 http) 때문에 같은 이름의 파일로 전체 허용을 덮어쓴다.
+  (networkSecurityConfig가 있으면 usesCleartextTraffic는 무시된다 — API 24+)
+-->
+<network-security-config>
+  <base-config cleartextTrafficPermitted="false" />
+  <domain-config cleartextTrafficPermitted="true">
+    <domain includeSubdomains="false">ws.bus.go.kr</domain>
+  </domain-config>
+</network-security-config>

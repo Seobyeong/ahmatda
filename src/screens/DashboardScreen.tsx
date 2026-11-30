@@ -29,6 +29,7 @@ import { LeaveBar } from './dashboard/LeaveBar';
 import { StatusRow } from './dashboard/StatusRow';
 import { HolidayQuestion } from './dashboard/HolidayQuestion';
 import { WeatherBlock } from './dashboard/WeatherBlock';
+import { TransitCard } from './dashboard/TransitCard';
 import { useDashboardData } from './dashboard/useDashboardData';
 
 // 대시보드 — 화면의 뼈대만 여기 있고, 덩어리마다 screens/dashboard/ 아래 파일로 나뉘어 있다.
@@ -217,6 +218,8 @@ export function DashboardScreen({ navigation }: NativeStackScreenProps<RootStack
         <HolidayQuestion now={now} onAddEvent={(date) => setAddEvent({ date })} />
 
         <WeatherBlock onRetry={refresh} usingFallbackLocation={usingFallbackLocation} />
+
+        <TransitCard style={styles.sectionSpacing} />
 
         {nextPlaceEvent ? (
           <View style={[styles.lightRow, styles.sectionSpacing]}>

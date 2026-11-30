@@ -25,7 +25,7 @@ const LOCATION: ReadonlySet<LoggedSignalType> = new Set(['locationExit', 'locati
 // 다시 보더라도 이탈 시각은 처음 본 때로 남아야 안전장치(이탈 후 5분)가 제대로 센다.
 export function appendSignal(
   log: DepartureSignal[],
-  signal: { type: LoggedSignalType; at: number; onHomeWifi?: true },
+  signal: { type: LoggedSignalType; at: number; onHomeWifi?: true; polled?: true },
   now: number
 ): DepartureSignal[] {
   const kept = log.filter((s) => now - s.at <= LOG_RETENTION_MS);
@@ -36,6 +36,7 @@ export function appendSignal(
   if (last?.type === signal.type && !!last.onHomeWifi === !!signal.onHomeWifi) return kept;
   const entry: DepartureSignal = { type: signal.type, at: signal.at };
   if (signal.onHomeWifi) entry.onHomeWifi = true;
+  if (signal.polled) entry.polled = true;
   return [...kept, entry].sort((a, b) => a.at - b.at);
 }
 
@@ -69,7 +70,8 @@ async function read(): Promise<DepartureSignal[]> {
 
 export const SignalLog = {
   // onHomeWifi: 위치 이탈이 집 Wi-Fi에 붙은 채 들어왔을 때 (판정 규칙 7이 거른다)
-  record(type: LoggedSignalType, at: number = Date.now(), opts: { onHomeWifi?: true } = {}): Promise<void> {
+  // polled: 백그라운드 폴링이 본 Wi-Fi 이탈 — 시각이 실제보다 늦을 수 있음
+  record(type: LoggedSignalType, at: number = Date.now(), opts: { onHomeWifi?: true; polled?: true } = {}): Promise<void> {
     const done = serialized(async () => {
       const next = appendSignal(await read(), { type, at, ...opts }, Date.now());
       await AsyncStorage.setItem(LOG_KEY, JSON.stringify(next));
