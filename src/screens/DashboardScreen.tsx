@@ -109,6 +109,17 @@ export function DashboardScreen({ navigation }: NativeStackScreenProps<RootStack
     return () => cancelAnimationFrame(frame);
   }, [scrollToChecklistRequested, clearScrollToChecklistRequest]);
 
+  // 메모 리마인더를 눌러 들어온 경우 — 메모 창을 그 메모로 연다
+  const memoRequested = useAppStore((s) => s.memoRequested);
+  const clearMemoRequest = useAppStore((s) => s.clearMemoRequest);
+  const [memoFocusId, setMemoFocusId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!memoRequested) return;
+    setMemoFocusId(memoRequested);
+    setMemoVisible(true);
+    clearMemoRequest();
+  }, [memoRequested, clearMemoRequest]);
+
   // 자기 전 정리 알림을 눌러 들어온 경우 — 다음 외출 준비 화면을 연다
   useEffect(() => {
     if (!tomorrowPreviewRequested) return;
@@ -339,7 +350,7 @@ export function DashboardScreen({ navigation }: NativeStackScreenProps<RootStack
       {!keyboardVisible ? <LeaveBar onHeight={setLeaveBarHeight} onMemo={() => setMemoVisible(true)} /> : null}
 
       <TomorrowPreviewModal visible={tomorrowVisible} onClose={() => setTomorrowVisible(false)} />
-      <MemoModal visible={memoVisible} onClose={() => setMemoVisible(false)} />
+      <MemoModal visible={memoVisible} focusId={memoFocusId} onClose={() => { setMemoVisible(false); setMemoFocusId(null); }} />
       <AddEventSheet
         visible={addEvent !== null}
         initialDate={addEvent?.date ?? null}

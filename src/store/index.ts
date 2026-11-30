@@ -122,6 +122,7 @@ interface AppState {
   toastTone: ToastTone;
   scrollToChecklistRequested: boolean; // 알림 탭(딥링크)으로 체크리스트 스크롤 요청
   tomorrowPreviewRequested: boolean;   // 자기 전 정리 알림 탭 → 다음 외출 준비 화면 열기 요청
+  memoRequested: string | null;        // 메모 리마인더 탭 → 메모 창을 그 메모로 열기 요청 (메모 id)
 }
 
 // 토스트에 붙는 버튼. 함수라 저장(persist) 대상이 아니다.
@@ -179,9 +180,14 @@ export interface RingingAlarm {
 
 export interface Memo {
   id: string;
-  text: string;
-  createdAt: number; // ms
+  text: string;        // 마크다운 원문 (utils/markdown.ts가 그린다)
+  createdAt: number;   // ms
+  updatedAt?: number;  // 고친 시각
+  remindAt?: number;   // 리마인더 시각 ms — 지나도 남겨 "알림 끝남"으로 보여준다
 }
+
+// 메모 한 개 길이 상한 — 마크다운으로 길게 쓸 수 있게 넉넉히, 그래도 저장이 무한히 커지지 않게
+export const MEMO_TEXT_MAX = 5000;
 
 // 메모는 계속 쌓이는 저장 데이터라 상한을 둔다 — 넘치면 오래된 것부터 빠진다.
 export const MEMO_LIMIT = 200;
@@ -197,7 +203,9 @@ interface AppActions {
   // 추가했으면 true, 같은 이름이 이미 있어 넘어갔으면 false
   addTempItem: (label: string) => boolean;
   // 메모 — 빈 글이면 false
-  addMemo: (text: string) => boolean;
+  addMemo: (text: string, remindAt?: number) => boolean;
+  updateMemo: (id: string, text: string) => boolean;
+  setMemoReminder: (id: string, remindAt: number | null) => void;
   deleteMemo: (id: string) => Undo;
   // 알람
   addAlarm: (alarm: Omit<Alarm, 'id' | 'updatedAt'>) => void;
@@ -294,6 +302,8 @@ interface AppActions {
   requestScrollToChecklist: () => void;
   clearScrollToChecklistRequest: () => void;
   requestTomorrowPreview: () => void;
+  requestMemo: (memoId: string) => void;
+  clearMemoRequest: () => void;
   clearTomorrowPreviewRequest: () => void;
 }
 
@@ -501,6 +511,7 @@ const defaultState: AppState = {
   toastTone: 'success',
   scrollToChecklistRequested: false,
   tomorrowPreviewRequested: false,
+  memoRequested: null,
 };
 
 const PACKED_DAYS_KEEP = 60;
@@ -565,13 +576,31 @@ export const useAppStore = create<AppStore>()(
 
       setRingingAlarm: (ringing) => set({ ringingAlarm: ringing }),
 
-      addMemo: (text) => {
-        const trimmed = text.trim();
+      addMemo: (text, remindAt) => {
+        const trimmed = text.trim().slice(0, MEMO_TEXT_MAX);
         if (!trimmed) return false;
-        const memo: Memo = { id: generateItemId(), text: trimmed, createdAt: Date.now() };
+        const memo: Memo = { id: generateItemId(), text: trimmed, createdAt: Date.now(), ...(remindAt ? { remindAt } : {}) };
         set((state) => ({ memos: [memo, ...state.memos].slice(0, MEMO_LIMIT) }));
         return true;
       },
+
+      // 빈 글로 고치면 거절한다 (지우기는 따로) — 체크박스 누르기도 이 길로 온다
+      updateMemo: (id, text) => {
+        const trimmed = text.trim().slice(0, MEMO_TEXT_MAX);
+        if (!trimmed) return false;
+        set((state) => ({
+          memos: state.memos.map((m) => (m.id === id ? { ...m, text: trimmed, updatedAt: Date.now() } : m)),
+        }));
+        return true;
+      },
+
+      setMemoReminder: (id, remindAt) => set((state) => ({
+        memos: state.memos.map((m) => {
+          if (m.id !== id) return m;
+          const { remindAt: _old, ...rest } = m;
+          return remindAt ? { ...rest, remindAt, updatedAt: Date.now() } : { ...rest, updatedAt: Date.now() };
+        }),
+      })),
 
       deleteMemo: (id) => {
         const index = get().memos.findIndex((m) => m.id === id);
@@ -1301,6 +1330,8 @@ export const useAppStore = create<AppStore>()(
       requestScrollToChecklist: () => set({ scrollToChecklistRequested: true }),
       clearScrollToChecklistRequest: () => set({ scrollToChecklistRequested: false }),
       requestTomorrowPreview: () => set({ tomorrowPreviewRequested: true }),
+      requestMemo: (memoId) => set({ memoRequested: memoId }),
+      clearMemoRequest: () => set({ memoRequested: null }),
       clearTomorrowPreviewRequest: () => set({ tomorrowPreviewRequested: false }),
     }),
     {

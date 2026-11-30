@@ -19,6 +19,8 @@ import {
 import { AlarmService } from '@/services/alarm/AlarmService';
 import { isAlarmNotificationId } from '@/utils/alarms';
 import { TRANSIT_REFRESH_ACTION, TransitStatusService } from '@/services/transit/TransitStatusService';
+import { MemoReminderService } from './MemoReminderService';
+import { MEMO_REMINDER_PREFIX } from '@/utils/memoReminder';
 
 const CHANNEL_REMINDER  = 'ahmatda-reminder';
 const CHANNEL_CHECKLIST = 'ahmatda-checklist';
@@ -245,6 +247,7 @@ export const NotificationService = {
     await notifee.deleteChannel(LEGACY_CHANNEL_FEEDBACK);
     await AlarmService.setupChannel();
     await TransitStatusService.setupChannel();
+    await MemoReminderService.setupChannel();
   },
 
   // 정확한 알람(SCHEDULE_EXACT_ALARM) 권한 상태 확인.
@@ -603,6 +606,16 @@ export async function handleNotificationEvent(
   }
   if (type === EventType.ACTION_PRESS && detail.pressAction?.id === TRANSIT_REFRESH_ACTION) {
     await TransitStatusService.refresh({ force: true }).catch(() => {});
+    return;
+  }
+
+  // 메모 리마인더를 눌러 앱을 열면 메모 창을 그 메모로 연다 (iOS는 pressAction이 'default'라 id로도 본다)
+  if (type === EventType.PRESS && (detail.pressAction?.id === 'open-memo' || (notificationId ?? '').startsWith(MEMO_REMINDER_PREFIX))) {
+    const memoId = detail.notification?.data?.memoId;
+    if (typeof memoId === 'string') {
+      const { useAppStore } = await import('@/store');
+      useAppStore.getState().requestMemo(memoId);
+    }
     return;
   }
 

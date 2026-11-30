@@ -32,6 +32,7 @@ import { AwayPlaceService } from '@/services/departure/AwayPlaceService';
 // 정류장 지오펜스 태스크 정의 — 집 → 정류장 도보 시간 자동 측정 (같은 이유로 최상위 import)
 import { StopGeofence } from '@/services/transit/stopGeofence';
 import { TransitStatusService } from '@/services/transit/TransitStatusService';
+import { MemoReminderService } from '@/services/notification/MemoReminderService';
 
 // 백그라운드 이벤트 핸들러 등록 (앱 실행 전 최상단에 등록 필수)
 notifee.onBackgroundEvent(async ({ type, detail }) => {
@@ -91,6 +92,7 @@ export default function App() {
   // 자기 전 정리 알림의 "다음 외출: …" 한 줄이 이것들로 정해진다 — 바뀌면 다시 계획한다.
   const permanentRoutines = useAppStore(state => state.permanentRoutines);
   const alarms = useAppStore(state => state.alarms);
+  const memos = useAppStore(state => state.memos);
   // 외출 일정(요일별 시간·쉬는 날·오늘만 바꾼 것) — 바뀌면 출발 알림·백그라운드 확인을 다시 맞춘다.
   const scheduleJson = useAppStore(state => JSON.stringify(scheduleOf(state)));
 
@@ -214,6 +216,11 @@ export default function App() {
     // 앱을 켤 때마다 모든 알람·다시 울림 예약을 지워 버린다.
     whenHydrated().then(() => AlarmService.sync(useAppStore.getState().alarms)).catch(() => {});
   }, [alarms]);
+
+  // 메모 리마인더 — 메모가 바뀔 때마다 앞으로 울릴 것만 예약을 맞춘다 (같은 내용이면 다시 걸지 않음)
+  useEffect(() => {
+    whenHydrated().then(() => MemoReminderService.sync(useAppStore.getState().memos)).catch(() => {});
+  }, [memos]);
 
   useEffect(() => {
     // 출발 알림 시각에 맞춰 백그라운드 확인 태스크 예약 — 정리 시각과는 무관해서 따로 둔다.
