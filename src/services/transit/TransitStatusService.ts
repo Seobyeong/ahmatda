@@ -29,8 +29,9 @@ export const TRANSIT_STATUS_ID = 'transit-status';
 export const TRANSIT_REFRESH_ACTION = 'transit-refresh';
 const CHANNEL_TRANSIT = 'ahmatda-transit';
 // 오늘 어디까지 왔는지 — 앱 프로세스가 바뀌어도(백그라운드 태스크) 알아야 한다
-//   before  나가기 전 / enroute 집을 나섬 / arrived 정류장에 닿음(오늘은 더 띄우지 않음)
-// 집 Wi-Fi에 다시 붙으면(물건 가지러 돌아옴) before로 돌린다 (resetToBefore, SignalLog가 부른다).
+//   before 나가기 전 / enroute 집을 나섬(외출 확정) / arrived 정류장에 닿음(오늘은 더 띄우지 않음)
+// 한 방향으로만 간다. 물건 가지러 집에 돌아와도 enroute로 남아 "N분 후 도착"을 보여준다 — 틀린 정보는
+// 아니고, 집 Wi-Fi·반경 신호 하나로 모드를 뒤집으면 GPS가 흔들릴 때 왔다 갔다 해서 뺐다 (2026-11-30 리뷰).
 const MODE_KEY = 'transit_status_mode'; // { date, mode }
 type DayMode = StatusMode | 'arrived';
 
@@ -89,7 +90,7 @@ async function show(snapshot: ArrivalSnapshot, forStop: string): Promise<void> {
     { worstSec: worstWalkSec(route), typicalSec: typicalWalkSec(route) },
     now,
   );
-  const view = transitStatusView(advice, mode as StatusMode, snapshot.fetchedAt);
+  const view = transitStatusView(advice, mode === 'enroute' ? 'enroute' : 'before', snapshot.fetchedAt);
   setWidgetTransit(view);
   if (!notify) {
     await notifee.cancelNotification(TRANSIT_STATUS_ID).catch(() => {});
@@ -115,6 +116,13 @@ async function show(snapshot: ArrivalSnapshot, forStop: string): Promise<void> {
       actions: [{ title: '새로 고침', pressAction: { id: TRANSIT_REFRESH_ACTION } }],
     },
   });
+}
+
+// from 중 하나일 때만 to로 바꾼다. 바꿨으면 true.
+async function transition(from: DayMode[], to: DayMode): Promise<boolean> {
+  if (!from.includes(await readMode())) return false;
+  await writeMode(to);
+  return true;
 }
 
 async function clearAll(): Promise<void> {
@@ -159,11 +167,11 @@ export const TransitStatusService = {
     return serialized(() => show(snapshot, `${stop.provider}:${stop.stationId}`));
   },
 
-  // 집을 나섰을 때 — "몇 시에 나가라" 대신 "몇 분 뒤 도착"으로 바꿔 한 번 새로 고친다
+  // 집을 나섰을 때 — "몇 시에 나가라" 대신 "몇 분 뒤 도착"으로 바꿔 한 번 새로 고친다.
+  // 모드 읽고 쓰기는 onArrived와 같은 줄에 세운다 — 사이에 끼어 'arrived'를 덮어쓰지 않게.
   async onDeparted(): Promise<void> {
-    if ((await readMode()) === 'arrived') return;
-    await writeMode('enroute');
-    await TransitStatusService.refresh();
+    const changed = await serialized(() => transition(['before'], 'enroute'));
+    if (changed) await TransitStatusService.refresh();
   },
 
   // 정류장에 닿았을 때 — 오늘은 다시 띄우지 않는다 (15분 폴링·홈 카드가 되살리지 않게)
@@ -172,13 +180,6 @@ export const TransitStatusService = {
       await writeMode('arrived');
       await clearAll();
     });
-  },
-
-  // 집 Wi-Fi에 다시 붙었을 때 — 물건 가지러 돌아왔으면 다시 "언제 나가라"로
-  async resetToBefore(): Promise<void> {
-    if ((await readMode()) === 'before') return;
-    await writeMode('before');
-    await TransitStatusService.refresh();
   },
 
   // 정류장을 지웠거나 바꿨을 때

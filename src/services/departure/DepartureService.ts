@@ -114,30 +114,40 @@ async function evaluateOnce(): Promise<ChecklistItem[] | null> {
 
   // 집을 나섰으니 잠금화면 출발 상태는 내린다 (다 챙기고 나간 날도 포함)
   await NotificationService.clearDepartureStatus();
-  // 버스 알림은 남기되 "몇 분 뒤 도착"으로 바꾼다 — 정류장 가는 길에 볼 수 있게. 기다리지 않는다.
-  TransitStatusService.onDeparted().catch(() => {});
+  // 버스 알림은 남기되 "몇 분 뒤 도착"으로 바꾼다 — 정류장 가는 길에 볼 수 있게. 조회(네트워크)가
+  // 긴급 알림을 늦추지 않게 먼저 시작만 하고, 끝나기 전에 돌아가지 않도록 아래에서 기다린다
+  // (지오펜스·폴링 같은 백그라운드 태스크는 이 함수가 끝나면 프로세스가 멈출 수 있다).
+  const transitDone = TransitStatusService.onDeparted().catch(() => {});
 
   // 앱을 오늘 한 번도 안 열었으면 checklist는 아직 어제 것이다. 그대로 쓰면 어제 항목으로 알리고
   // 어제 라벨을 오늘 "놓침"으로 기록한다. buildChecklist가 아니라 startNewDay인 이유는
   // 당일 한정 상태(todayFeedback 등)까지 함께 넘겨야 해서다.
-  if (useAppStore.getState().checklistDate !== today) {
-    useAppStore.getState().startNewDay();
-  }
+  try {
+    if (useAppStore.getState().checklistDate !== today) {
+      useAppStore.getState().startNewDay();
+    }
 
-  // 꼭 챙김이 맨 앞 — 알림 제목의 {물건}과 본문 첫 줄이 꼭 챙길 것이 된다.
-  const unchecked = sortByUrgency(useAppStore.getState().checklist.filter((i) => !i.checked));
-  if (unchecked.length === 0) {
-    listeners.forEach((l) => l([]));
-    return null;
-  }
+    // 꼭 챙김이 맨 앞 — 알림 제목의 {물건}과 본문 첫 줄이 꼭 챙길 것이 된다.
+    const unchecked = sortByUrgency(useAppStore.getState().checklist.filter((i) => !i.checked));
+    if (unchecked.length === 0) {
+      listeners.forEach((l) => l([]));
+      return null;
+    }
 
-  await NotificationService.triggerUrgentAlert(unchecked);
-  await AsyncStorage.setItem(ALERT_DATE_KEY, today);
-  // "자주 까먹는 항목" 학습 — 최근 7일간 2회 이상 놓친 항목에 "이번 주 N번 놓침" 뱃지가 붙는다.
-  useAppStore.getState().recordForgotten(unchecked.map((i) => i.label));
-  listeners.forEach((l) => l(unchecked));
-  return unchecked;
+    await NotificationService.triggerUrgentAlert(unchecked);
+    await AsyncStorage.setItem(ALERT_DATE_KEY, today);
+    // "자주 까먹는 항목" 학습 — 최근 7일간 2회 이상 놓친 항목에 "이번 주 N번 놓침" 뱃지가 붙는다.
+    useAppStore.getState().recordForgotten(unchecked.map((i) => i.label));
+    listeners.forEach((l) => l(unchecked));
+    return unchecked;
+  } finally {
+    // 외출 확정은 하루 한 번이라 판정 줄이 더 기다리는 건 이때뿐이다. 버스 쪽 줄에 앞선 조회가 있어도
+    // 판정이 오래 막히지 않게 상한을 둔다 (넘으면 버스 갱신은 뒤에서 마저 돈다).
+    await Promise.race([transitDone, new Promise<void>((resolve) => setTimeout(resolve, TRANSIT_WAIT_MS))]);
+  }
 }
+
+const TRANSIT_WAIT_MS = 8000;
 
 export const DepartureService = {
   // 신호가 들어올 때마다 부른다. 알림을 보냈으면 안 챙긴 항목을, 아니면 null을 돌려준다.

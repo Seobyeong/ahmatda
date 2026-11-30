@@ -33,6 +33,7 @@ import { AwayPlaceService } from '@/services/departure/AwayPlaceService';
 import { StopGeofence } from '@/services/transit/stopGeofence';
 import { TransitStatusService } from '@/services/transit/TransitStatusService';
 import { MemoReminderService } from '@/services/notification/MemoReminderService';
+import { checkExactAlarmChange, useExactAlarmEpoch } from '@/services/notification/exactAlarm';
 
 // 백그라운드 이벤트 핸들러 등록 (앱 실행 전 최상단에 등록 필수)
 notifee.onBackgroundEvent(async ({ type, detail }) => {
@@ -43,6 +44,7 @@ notifee.onBackgroundEvent(async ({ type, detail }) => {
 // 1분마다 시계가 도는데(제목의 "오늘/내일"), App 전체가 다시 그려지지 않게 따로 둔다.
 function DepartureStatusSync() {
   const userSettings = useAppStore(state => state.userSettings);
+  const exactAlarmEpoch = useExactAlarmEpoch();
   const scheduleJson = useAppStore(state => JSON.stringify(scheduleOf(state)));
   // 앱 밖 표시(출발 알림·잠금화면·홈 위젯)에 쓰이는 요약만 문자열로 구독한다 —
   // checklist 배열 전체를 구독하면 보이는 내용이 그대로여도(재빌드로 배열 identity만
@@ -82,7 +84,7 @@ function DepartureStatusSync() {
     NotificationService.scheduleDepartureAlert(schedule, snapshot);
     NotificationService.updateDepartureStatus(schedule, snapshot);
   }, [userSettings.onboarded, scheduleJson, userSettings.alertPreference, snapshotJson,
-      userSettings.alertVoice, userSettings.customAlertText]);
+      userSettings.alertVoice, userSettings.customAlertText, exactAlarmEpoch]);
 
   return null;
 }
@@ -93,6 +95,7 @@ export default function App() {
   const permanentRoutines = useAppStore(state => state.permanentRoutines);
   const alarms = useAppStore(state => state.alarms);
   const memos = useAppStore(state => state.memos);
+  const exactAlarmEpoch = useExactAlarmEpoch();
   // 외출 일정(요일별 시간·쉬는 날·오늘만 바꾼 것) — 바뀌면 출발 알림·백그라운드 확인을 다시 맞춘다.
   const scheduleJson = useAppStore(state => JSON.stringify(scheduleOf(state)));
 
@@ -116,6 +119,14 @@ export default function App() {
     // 버스 정류장을 바꾸거나 지우면 정류장 지오펜스도 맞춘다
     const unsubStop = useAppStore.subscribe((s, prev) => {
       if (s.transitRoute === prev.transitRoute) return;
+      // 앱이 켜질 때 저장된 값을 복원하는 것(없음 → 저장된 정류장)도 "바뀜"으로 온다 — 그때 지우고 다시
+      // 조회하면 멀쩡한 버스 알림이 사라지고(조회 실패 시 그대로 빈 채) 켤 때마다 한도를 쓴다.
+      // 그 경우만 거르고(지오펜스 맞추기는 같은 정류장이면 아무 일도 안 해서 그대로 한다), 지우기·바꾸기는
+      // 복원 여부와 상관없이 처리한다 — 복원이 실패해 hasHydrated가 끝내 false여도 막히지 않게.
+      if (!useAppStore.persist.hasHydrated() && prev.transitRoute === null) {
+        StopGeofence.sync(s.transitRoute?.stop ?? null);
+        return;
+      }
       if (s.transitRoute?.stop.stationId !== prev.transitRoute?.stop.stationId) {
         StopGeofence.sync(s.transitRoute?.stop ?? null);
         // 예전 정류장의 알림·위젯 줄을 내리고, 창 안이면 새 정류장으로 다시 띄운다
@@ -137,6 +148,8 @@ export default function App() {
         applyWidgetChecks().catch(() => {});
         syncWalkingDetection();
         HomeGeofence.sync();
+        // 설정에서 '알람 및 리마인더'를 켜고(끄고) 돌아왔으면 알림 예약을 다시 맞춘다
+        checkExactAlarmChange().catch(() => {});
         StopGeofence.sync(useAppStore.getState().transitRoute?.stop ?? null);
         AwayPlaceService.tick();
         HolidayService.refresh();
@@ -208,6 +221,8 @@ export default function App() {
     userSettings.alertVoice, userSettings.customAlertText,
     // 여행 짐 — 출발 전날 밤 알림에 남은 짐 수가 들어간다
     tripsSignature,
+    // 정확한 알람 권한이 바뀌면 예약 방식을 바꿔 다시 건다
+    exactAlarmEpoch,
   ]);
 
   useEffect(() => {
@@ -215,12 +230,12 @@ export default function App() {
     // 복원이 끝난 뒤의 목록으로 맞춘다 — 첫 렌더의 alarms는 복원 전 기본값(빈 목록)이라, 그대로 쓰면
     // 앱을 켤 때마다 모든 알람·다시 울림 예약을 지워 버린다.
     whenHydrated().then(() => AlarmService.sync(useAppStore.getState().alarms)).catch(() => {});
-  }, [alarms]);
+  }, [alarms, exactAlarmEpoch]);
 
   // 메모 리마인더 — 메모가 바뀔 때마다 앞으로 울릴 것만 예약을 맞춘다 (같은 내용이면 다시 걸지 않음)
   useEffect(() => {
     whenHydrated().then(() => MemoReminderService.sync(useAppStore.getState().memos)).catch(() => {});
-  }, [memos]);
+  }, [memos, exactAlarmEpoch]);
 
   useEffect(() => {
     // 출발 알림 시각에 맞춰 백그라운드 확인 태스크 예약 — 정리 시각과는 무관해서 따로 둔다.

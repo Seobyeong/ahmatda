@@ -17,6 +17,7 @@ import notifee, {
   type Notification,
   type TimestampTrigger,
 } from '@notifee/react-native';
+import { alarmManagerOption, isExactAlarmPermitted } from '@/services/notification/exactAlarm';
 import { useAppStore } from '@/store';
 import {
   ALARM_ID_PREFIX, SNOOZE_ID_PREFIX, SNOOZE_MS, isAlarmNotificationId, planAlarmTriggers, type Alarm,
@@ -54,11 +55,13 @@ function content(alarm: Pick<Alarm, 'id' | 'time' | 'label'>, id: string, snooze
   };
 }
 
-function alarmTrigger(timestamp: number, weekly: boolean): TimestampTrigger {
+// 알람시계 방식(SET_ALARM_CLOCK)도 정확한 알람 권한이 있어야 예약된다 — 없으면 늦더라도 울리게 빼고 건다
+// (exactAlarm.ts). 알람 설정 화면이 권한을 켜라고 안내한다.
+async function alarmTrigger(timestamp: number, weekly: boolean): Promise<TimestampTrigger> {
   return {
     type: TriggerType.TIMESTAMP,
     timestamp,
-    alarmManager: { type: AlarmType.SET_ALARM_CLOCK },
+    alarmManager: await alarmManagerOption({ type: AlarmType.SET_ALARM_CLOCK }),
     ...(weekly ? { repeatFrequency: RepeatFrequency.WEEKLY } : {}),
   };
 }
@@ -138,7 +141,7 @@ export const AlarmService = {
     try {
       await notifee.createTriggerNotification(
         content(alarm, `${SNOOZE_ID_PREFIX}${alarmId}`, true),
-        alarmTrigger(Date.now() + SNOOZE_MS, false)
+        await alarmTrigger(Date.now() + SNOOZE_MS, false)
       );
     } catch {
       return false;
@@ -171,7 +174,8 @@ async function syncOnce(alarms: Alarm[]): Promise<boolean> {
   const plan = planAlarmTriggers(alarms, new Date());
   const existing = await notifee.getTriggerNotificationIds();
   const wanted = new Set(plan.map((t) => t.id));
-  const signature = JSON.stringify(alarms);
+  // 예약 방식(정확한 알람인지)도 넣는다 — 권한이 바뀌면 같은 알람이라도 다시 걸어야 한다
+  const signature = JSON.stringify([alarms, await isExactAlarmPermitted()]);
   if (signature === lastSignature && [...wanted].every((id) => existing.includes(id))) return true;
 
   const stale = existing.filter(
@@ -191,7 +195,7 @@ async function syncOnce(alarms: Alarm[]): Promise<boolean> {
   try {
     for (const t of plan) {
       const alarm = alarms.find((a) => a.id === t.alarmId)!;
-      await notifee.createTriggerNotification(content(alarm, t.id), alarmTrigger(t.timestamp, t.weekly));
+      await notifee.createTriggerNotification(content(alarm, t.id), await alarmTrigger(t.timestamp, t.weekly));
     }
     lastSignature = signature;
     return true;

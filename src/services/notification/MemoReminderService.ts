@@ -8,6 +8,7 @@
 import notifee, { AndroidImportance, AndroidStyle, AndroidVisibility, TriggerType, type TimestampTrigger } from '@notifee/react-native';
 import { markdownToPlain } from '@/utils/markdown';
 import { MEMO_REMINDER_PREFIX, memoReminderId } from '@/utils/memoReminder';
+import { alarmManagerOption } from './exactAlarm';
 import type { Memo } from '@/store';
 
 const CHANNEL_MEMO = 'ahmatda-memo';
@@ -37,16 +38,18 @@ async function sync(memos: Memo[]): Promise<void> {
     .filter((id) => id.startsWith(MEMO_REMINDER_PREFIX) && !wanted.has(id))
     .map((id) => { signatures.delete(id); return notifee.cancelTriggerNotification(id); }));
 
+  // 정확한 알람 권한이 없으면 alarmManager를 빼야 예약이 된다 (몇 분 늦을 수 있음 — exactAlarm.ts)
+  const alarmManager = await alarmManagerOption({ allowWhileIdle: true });
   for (const memo of due) {
     const id = memoReminderId(memo.id);
     const { title, body } = content(memo);
-    const signature = JSON.stringify([memo.remindAt, title, body]);
+    const signature = JSON.stringify([memo.remindAt, title, body, !!alarmManager]);
     if (signatures.get(id) === signature && existing.includes(id)) continue;
 
     const trigger: TimestampTrigger = {
       type: TriggerType.TIMESTAMP,
       timestamp: memo.remindAt!,
-      alarmManager: { allowWhileIdle: true },
+      alarmManager,
     };
     await notifee.createTriggerNotification({
       id,

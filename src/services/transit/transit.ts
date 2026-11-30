@@ -177,6 +177,7 @@ export interface LeaveAdvice {
   status: LeaveStatus;
   target: BusOption | null;   // 최악 기준으로 탈 수 있는 첫 차
   runFor: BusOption | null;   // 최악 기준으론 늦었지만 평소 걸음보다 서두르면 탈 수도 있는 차
+  upcoming: BusOption[];      // 도보 시간과 상관없이 오는 차 전부(가까운 순) — 이미 걷는 중일 때 쓴다
   worstWalkSec: number;
   computedAt: number;         // ms
 }
@@ -202,7 +203,7 @@ export function adviseLeave(
     && (!target || o.etaSec < target.etaSec)) ?? null;
 
   const status: LeaveStatus = !target ? 'noBus' : target.leaveInSec <= LEAVE_NOW_WINDOW_SEC ? 'leaveNow' : 'wait';
-  return { status, target, runFor, worstWalkSec: walk.worstSec, computedAt: now };
+  return { status, target, runFor, upcoming: options, worstWalkSec: walk.worstSec, computedAt: now };
 }
 
 // 표시용 — "7분" "1분 30초" "곧"
@@ -235,10 +236,13 @@ function clock(ms: number): string {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
+// 걷는 중에 이보다 빨리 오는 차는 못 탄다고 본다
+const ENROUTE_MIN_ETA_SEC = 60;
 // 정보가 없을 때도 이만큼은 남겨 둔다 (다음 새로 고침까지)
 const NO_BUS_TTL_MS = 10 * 60_000;
-// 나갈 시각이 지나도 이만큼은 둔다 — 계산에 버스 일찍 오는 여유 1분이 들어 있어 그 안엔 아직 탈 수 있다.
-// 그 뒤엔 내린다: 지난 "몇 시에 나가면"과 거꾸로 넘어간(음수) 시계가 남지 않게.
+// 나갈 시각이 지나도 이만큼은 둔다 — 계산에 버스 일찍 오는 여유 1분이 들어 있어 그 안엔 아직 탈 수 있고,
+// 외출 확정("N분 후 도착"으로 바뀜)은 몇 분 늦게 오기도 해서 바로 내리면 잠금화면이 빈다.
+// 그 1분 동안 시계는 "-0:30"처럼 넘어간 시간을 보여준다 (= 그만큼 늦음). 그 뒤엔 내린다.
 const LEAVE_GRACE_MS = EARLY_BUS_MARGIN_SEC * 1000;
 // 남은 시간이 이보다 짧으면 시계를 달지 않는다 (곧 음수가 된다) — "지금 나가면"이면 충분하다
 const MIN_COUNTDOWN_MS = 30_000;
@@ -249,13 +253,17 @@ export function transitStatusView(advice: LeaveAdvice, mode: StatusMode, fetched
   const t = advice.target;
 
   if (mode === 'enroute') {
-    // 집을 나섰으면 "언제 나가라"는 의미가 없다 — 가장 먼저 오는 탈 만한 차까지 센다
-    const next = advice.runFor ?? t;
+    // 집을 나섰으면 "언제 나가라"는 의미가 없다 — 오는 차까지 센다. 집에서부터의 도보 시간으로 거르지
+    // 않는다(이미 걷는 중이고, 외출 확정이 몇 분 늦게 올 수도 있다). 다만 1분 안에 오는 차는 정류장에
+    // 서 있지 않으면 못 타고 곧 지나가 버려 알림이 금방 사라지므로, 그다음 차를 센다.
+    const next = advice.upcoming.find((o) => o.etaSec >= ENROUTE_MIN_ETA_SEC);
     if (!next) return { title: '곧 탈 버스 정보가 없어요', body: asOf, countdownTo: null, expiresAt: now + NO_BUS_TTL_MS };
     const etaAt = now + next.etaSec * 1000;
+    const after = advice.upcoming.find((o) => o.etaSec > next.etaSec);
+    const afterText = after ? ` · 다음 ${after.lineName}번 ${clock(now + after.etaSec * 1000)}` : '';
     return {
       title: `${next.lineName}번 ${formatDuration(next.etaSec)} 후 도착`,
-      body: `${clock(etaAt)} 도착 예정 · ${asOf}`,
+      body: `${clock(etaAt)} 도착 예정${afterText} · ${asOf}`,
       countdownTo: etaAt,
       expiresAt: etaAt,
     };

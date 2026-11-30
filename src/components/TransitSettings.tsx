@@ -100,8 +100,9 @@ export function TransitSettings({ titleStyle }: { titleStyle: StyleProp<TextStyl
       stop: stopOnly,
       lines,
       walkEstimateSec: walkSec,
-      // 같은 정류장이면 그동안 잰 도보 기록을 살린다
+      // 같은 정류장이면 그동안 잰 도보 기록과 "오늘 쟀음" 표시를 살린다 (다시 등록으로 하루 두 번 재지 않게)
       walkSamplesSec: sameStop ? route.walkSamplesSec : [],
+      ...(sameStop && route.lastSampleDate ? { lastSampleDate: route.lastSampleDate } : {}),
     });
     setStep({ kind: 'idle' });
     showToast(`${stop.name} · ${lines.map((l) => l.name).join(', ')}번을 등록했어요`, null, 'success');

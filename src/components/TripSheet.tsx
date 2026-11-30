@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View,
+  ActivityIndicator, KeyboardAvoidingView, Modal, Pressable, ScrollView, Text, TextInput, View,
 } from 'react-native';
 import * as Location from 'expo-location';
 import { Check, Minus, Plus, Trash2, X } from 'lucide-react-native';
@@ -130,7 +130,11 @@ export function TripSheet({ visible, tripId, onClose, onCreated }: {
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <KeyboardAvoidingView style={styles.backdrop} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView
+        style={styles.backdrop}
+        // Android 15+는 화면이 가장자리까지 그려져(edge-to-edge) 키보드가 떠도 창이 줄지 않는다 —
+        // 두 플랫폼 모두 키보드 높이만큼 밀어 올린다 (2026-11-30 에뮬레이터에서 시트가 키보드에 가려짐)
+        behavior="padding">
         <View style={styles.sheet}>
           <View style={styles.header}>
             <View style={styles.flex}>

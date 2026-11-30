@@ -1,7 +1,6 @@
 import notifee, {
   AndroidImportance,
   AndroidStyle,
-  AndroidNotificationSetting,
   AndroidVisibility,
   TriggerType,
   TimestampTrigger,
@@ -20,6 +19,7 @@ import { AlarmService } from '@/services/alarm/AlarmService';
 import { isAlarmNotificationId } from '@/utils/alarms';
 import { TRANSIT_REFRESH_ACTION, TransitStatusService } from '@/services/transit/TransitStatusService';
 import { MemoReminderService } from './MemoReminderService';
+import { alarmManagerOption, isExactAlarmPermitted } from './exactAlarm';
 import { MEMO_REMINDER_PREFIX } from '@/utils/memoReminder';
 
 const CHANNEL_REMINDER  = 'ahmatda-reminder';
@@ -254,8 +254,7 @@ export const NotificationService = {
   // Android 12+에서만 의미가 있고, NOT_SUPPORTED(iOS/구버전 Android)는 권한이 필요 없다는
   // 뜻이므로 "허용됨"과 동일하게 취급한다. DISABLED일 때만 사용자에게 안내가 필요하다.
   async isExactAlarmPermitted(): Promise<boolean> {
-    const settings = await notifee.getNotificationSettings();
-    return settings.android.alarm !== AndroidNotificationSetting.DISABLED;
+    return isExactAlarmPermitted();
   },
 
   // 정확한 알람 설정 화면으로 이동 (USE_EXACT_ALARM 없이 SCHEDULE_EXACT_ALARM만 쓰므로
@@ -306,6 +305,8 @@ export const NotificationService = {
         })
     );
 
+    // 정확한 알람 권한이 없으면 alarmManager를 빼야 예약이 된다 (exactAlarm.ts)
+    const alarmManager = await alarmManagerOption({ allowWhileIdle: true });
     for (const p of plan) {
       const alertDay = toDateString(p.departure);
       const content = departureAlertContent(snapshot, alertDay);
@@ -318,14 +319,15 @@ export const NotificationService = {
       const trigger: TimestampTrigger = {
         type:         TriggerType.TIMESTAMP,
         timestamp:    p.alertAt.getTime(),
-        alarmManager: { allowWhileIdle: true },
+        alarmManager,
         ...(p.weekly ? { repeatFrequency: RepeatFrequency.WEEKLY } : {}),
       };
       // 다른 날 예약은 일반 문구라 체크해도 그대로다 — 같으면 건너뛴다 (보통 오늘 것 하나만 다시 건다).
       const holiday = p.holiday ?? null;
       // 울릴 날의 목록을 알 때만 물건 버튼을 단다 (다른 날 예약은 일반 문구)
       const checkLabel = fresh && snapshot.remaining > 0 ? snapshot.labels?.[0] : undefined;
-      const signature = JSON.stringify([p.alertAt.getTime(), p.weekly, title, content, holiday, checkLabel ?? null]);
+      // 예약 방식(정확한 알람인지)도 넣는다 — 권한이 바뀌면 같은 내용이라도 다시 걸어야 한다
+      const signature = JSON.stringify([p.alertAt.getTime(), p.weekly, title, content, holiday, checkLabel ?? null, !!alarmManager]);
       if (alertSignatures.get(p.id) === signature && existing.includes(p.id)) continue;
 
       await notifee.createTriggerNotification(
@@ -488,7 +490,9 @@ export const NotificationService = {
   //   skip    — 예약하지 않음
   async scheduleNightlyChecks(entries: NightlyEntry[]): Promise<void> {
     const wanted = entries.filter((e) => e.variant !== 'skip');
-    const signature = JSON.stringify([voiceSignature(), entries.map((e) => [e.at.getTime(), e.variant, e.highlight, e.repeat, e.departure, e.holiday ?? null, e.trip ?? null])]);
+    // 예약 방식(정확한 알람인지)도 넣는다 — 권한이 바뀌면 같은 내용이라도 다시 걸어야 한다
+    const exact = await isExactAlarmPermitted();
+    const signature = JSON.stringify([voiceSignature(), exact, entries.map((e) => [e.at.getTime(), e.variant, e.highlight, e.repeat, e.departure, e.holiday ?? null, e.trip ?? null])]);
 
     const existing = await notifee.getTriggerNotificationIds();
     const wantedIds = new Set(wanted.map((e) => nightlyId(e)));
@@ -503,11 +507,12 @@ export const NotificationService = {
     );
     await Promise.all(stale.map((id) => notifee.cancelTriggerNotification(id)));
 
+    const alarmManager = await alarmManagerOption({ allowWhileIdle: true }); // Doze Mode 대응 (권한 있을 때만)
     for (const entry of wanted) {
       const trigger: TimestampTrigger = {
         type:         TriggerType.TIMESTAMP,
         timestamp:    entry.at.getTime(),
-        alarmManager: { allowWhileIdle: true },  // Doze Mode 대응
+        alarmManager,
         ...(entry.repeat ? { repeatFrequency: RepeatFrequency.DAILY } : {}),
       };
       await notifee.createTriggerNotification(nightlyContent(entry), trigger);
@@ -600,9 +605,11 @@ export async function handleNotificationEvent(
   }
 
   // 버스 — 출발 알림이 울리는 순간 버스 도착을 받아 잠금화면에 띄운다(정류장을 등록했으면).
-  // 기다리지 않는다: 출발 알림 처리(다른 이벤트)를 늦추지 않게. 알림의 [새로 고침]은 앱을 열지 않고 다시 조회.
+  // 기다린다: 앱이 꺼진 채(헤드리스) 오면 이 함수가 끝나는 순간 OS가 프로세스를 멈춰 조회가 끊긴다.
+  // 출발 알림의 DELIVERED는 아래 분기 어디서도 다루지 않아 늦어지는 처리가 없다. 알림의 [새로 고침]도 같은 이유.
   if (type === EventType.DELIVERED && (notificationId ?? '').startsWith(DEPARTURE_ALERT_PREFIX)) {
-    TransitStatusService.refresh().catch(() => {});
+    await TransitStatusService.refresh().catch(() => {});
+    return;
   }
   if (type === EventType.ACTION_PRESS && detail.pressAction?.id === TRANSIT_REFRESH_ACTION) {
     await TransitStatusService.refresh({ force: true }).catch(() => {});

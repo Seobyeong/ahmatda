@@ -24,7 +24,9 @@
     위험이 있다. 일반 앱용 SCHEDULE_EXACT_ALARM만 사용한다 — Android 12+에서는 사용자가
     설정 > 앱 > 특별한 접근 권한 > 알람 및 리마인더에서 직접 허용해야 하며, 거부된 경우
     NotificationService.getExactAlarmStatus()로 확인하고 openExactAlarmSettings()로
-    설정 화면으로 안내한다 (거부돼도 알림 자체가 실패하진 않고 배달 시각이 부정확해질 뿐).
+    설정 화면으로 안내한다. 거부돼 있으면 notifee가 alarmManager 트리거를 아예 예약하지 않으므로
+    (2026-11-30 확인) 그때는 alarmManager 없이(WorkManager, 몇 분 늦을 수 있음) 건다 —
+    src/services/notification/exactAlarm.ts.
     tsbackgroundfetch 4.1.1이 같은 권한을 maxSdkVersion="33"으로 선언해서, 병합하면 그 제한이
     앱에 붙어 Android 14+에서 권한 자체가 요청되지 않았다(트리거 알림 예약이 조용히 실패).
     tools:remove로 그 제한을 떼어낸다.

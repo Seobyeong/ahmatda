@@ -176,7 +176,7 @@ describe('transitStatusView', () => {
     const v = transitStatusView(advise([900]), 'before', now);
     expect(v.title).toBe('08:09에 나가면 472번 탄다');
     expect(v.countdownTo).toBe(now + 540_000);
-    // 나갈 시각 + 1분 뒤엔 내린다 (음수 시계·지난 시각이 남지 않게)
+    // 나갈 시각 + 1분까지 (버스 일찍 오는 여유 안에선 아직 탈 수 있다)
     expect(v.expiresAt).toBe(now + 600_000);
     expect(v.body).toContain('08:15 도착');
     expect(v.body).toContain('08:00 기준');
@@ -197,6 +197,24 @@ describe('transitStatusView', () => {
     const v = transitStatusView(advise([330, 1200]), 'enroute', now);
     expect(v.title).toBe('472번 5분 30초 후 도착');
     expect(v.countdownTo).toBe(now + 330_000);
+  });
+
+  it('걷는 중엔 집에서부터의 도보 시간보다 가까운 차도 보여준다', () => {
+    // 평소 도보 240초보다 빨리 오는 차 — 나가기 전 기준으론 못 타지만 이미 걷는 중이면 탈 수 있다
+    const v = transitStatusView(advise([180, 1200]), 'enroute', now);
+    expect(v.title).toBe('472번 3분 후 도착');
+    expect(v.body).toContain('다음 472번 08:20');
+  });
+
+  it('걷는 중에 1분 안에 오는 차뿐이면 정보 없음으로 (못 탈 차를 세지 않는다)', () => {
+    const v = transitStatusView(advise([40]), 'enroute', now);
+    expect(v.countdownTo).toBeNull();
+  });
+
+  it('걷는 중이라도 1분 안에 오는 차는 건너뛰고 다음 차를 센다', () => {
+    const v = transitStatusView(advise([40, 600]), 'enroute', now);
+    expect(v.title).toBe('472번 10분 후 도착');
+    expect(v.expiresAt).toBe(now + 600_000);
   });
 
   it('차가 없으면 시계 없이 잠깐만', () => {
