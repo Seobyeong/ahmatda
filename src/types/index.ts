@@ -88,8 +88,9 @@ export interface CurrentWeather {
 export interface CalendarEvent {
   id: string;
   title: string;
-  time: string;  // "HH:mm" 형식
+  time: string;  // "HH:mm" 형식 (종일 일정은 "00:00")
   startDate: string;
+  allDay?: boolean;
   location?: string; // 일정 장소 (자유 입력 문자열 — 좌표 아님, 화상회의 링크일 수도 있음)
 }
 

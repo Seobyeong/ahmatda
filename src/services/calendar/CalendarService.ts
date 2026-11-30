@@ -2,6 +2,7 @@ import { Linking } from 'react-native';
 import RNCalendarEvents from 'react-native-calendar-events';
 import { CalendarEvent } from '@/types';
 import { getTodayStartMs, getTodayEndMs, parseEventTime } from '@/utils/time';
+import { isEventOnDay } from '@/utils/calendarDay';
 
 // 일정을 넣을 수 있는 캘린더 (앱에서 일정 등록)
 export interface WritableCalendar {
@@ -58,11 +59,15 @@ export const CalendarService = {
       const endDate   = new Date(getTodayEndMs() + dayOffset * dayMs).toISOString();
 
       const events = await RNCalendarEvents.fetchAllEvents(startDate, endDate, []);
+      const day = new Date(getTodayStartMs() + dayOffset * dayMs);
 
-      return events.map(ev => ({
+      // 조회는 그날과 겹치는 일정을 다 주므로 전날 종일 일정·자정 넘긴 일정을 걸러낸다 (utils/calendarDay.ts)
+      return events.filter(ev => isEventOnDay(ev, day)).map(ev => ({
         id:        ev.id ?? String(Math.random()),
         title:     ev.title ?? '제목 없음',
-        time:      parseEventTime(ev.startDate),
+        // 종일 일정은 시각이 없다 — 안드로이드에선 UTC 자정이 "09:00"으로 보였다
+        time:      ev.allDay ? '00:00' : parseEventTime(ev.startDate),
+        allDay:    ev.allDay || undefined,
         startDate: ev.startDate,
         location:  ev.location?.trim() || undefined,
       }));

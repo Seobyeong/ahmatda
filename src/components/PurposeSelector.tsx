@@ -88,7 +88,7 @@ export function PurposeSelector({
             <Text style={styles.bannerTitle}>캘린더 일정으로 목적을 골랐어요</Text>
             {autoDetectedEvent ? (
               <Text style={styles.bannerSubtitle} numberOfLines={1}>
-                {autoDetectedEvent.time} · {autoDetectedEvent.title}
+                {autoDetectedEvent.allDay ? '종일' : autoDetectedEvent.time} · {autoDetectedEvent.title}
               </Text>
             ) : null}
           </View>

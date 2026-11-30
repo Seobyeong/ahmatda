@@ -33,7 +33,7 @@ export interface TomorrowPreviewInput {
   date: Date;
   departureTime: string;
   routines: ChecklistItem[];
-  events: Array<{ id?: string; title: string; time: string }>;
+  events: Array<{ id?: string; title: string; time: string; allDay?: boolean }>;
   customKeywords: CustomKeywords;
   tagged?: TaggedEvents; // 앱에서 등록하며 목적을 고른 일정
   disabledWeatherItems: string[];
@@ -74,7 +74,7 @@ export function buildTomorrowPreview(input: TomorrowPreviewInput): TomorrowPrevi
   const purposeId = detectPurposeFromEvents(input.events, input.departureTime, input.customKeywords, input.tagged);
   if (purposeId) {
     const event = findMatchingEvent(purposeId, input.events, input.departureTime, input.customKeywords, input.tagged);
-    const reason = event ? `${event.time} '${event.title}' 일정` : null;
+    const reason = event ? `${event.allDay ? '종일' : event.time} '${event.title}' 일정` : null;
     PURPOSES[purposeId].items
       .filter((p) => !input.disabledPurposeItems.includes(purposeItemKey(purposeId, p.label)))
       .forEach((p) => push({ label: p.label, kind: 'purpose', reason }));
