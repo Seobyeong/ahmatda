@@ -18,7 +18,7 @@ export function AccentColorSettings({ titleStyle, descriptionStyle }: {
   return (
     <View>
       <Text style={titleStyle}>앱 색상</Text>
-      <Text style={descriptionStyle}>버튼과 누를 수 있는 글자의 색이에요.</Text>
+      <Text style={descriptionStyle}>버튼·목적 색 등 앱 전체의 메인 색이에요. 챙김(초록)·날씨 색은 그대로예요.</Text>
       <View style={styles.row} accessibilityRole="radiogroup">
         {ACCENTS.map((a) => {
           const selected = a.id === accent;
