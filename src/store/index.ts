@@ -977,7 +977,13 @@ export const useAppStore = create<AppStore>()(
       setWeatherOutOfArea: (outOfArea) => set({ weatherOutOfArea: outOfArea }),
 
       // 유저 설정
-      updateDepartureTime: (time) => set((state) => patchSettings(state, { departureTime: time })),
+      updateDepartureTime: (time) =>
+        set((state) => {
+          // 새 기본 시간과 같아진 요일 예외는 지운다 — 남겨 두면 다음에 기본을 또 바꿀 때 그 요일만 따라오지 않는다
+          const weekdays = { ...state.userSettings.departureWeekdays };
+          for (const [day, plan] of Object.entries(weekdays)) if (plan === time) delete weekdays[day];
+          return patchSettings(state, { departureTime: time, departureWeekdays: weekdays });
+        }),
       setWeekdayPlan: (day, plan) =>
         set((state) => {
           const weekdays = { ...state.userSettings.departureWeekdays };

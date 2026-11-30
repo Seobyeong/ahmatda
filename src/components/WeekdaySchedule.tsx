@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Check } from 'lucide-react-native';
 import { FontSize, Radius, Space, makeStyles, useTheme } from '../constants/theme';
@@ -22,14 +22,40 @@ export function WeekdaySchedule() {
   const weekdays = useAppStore((s) => s.userSettings.departureWeekdays);
   const updateDepartureTime = useAppStore((s) => s.updateDepartureTime);
   const [open, setOpen] = useState(false);
-  // 기본 시간은 [완료]를 눌러야 저장 (글자마다 알림을 다시 예약하지 않게)
+  // 기본 시간 입력 중인 값. 예전엔 ✓를 눌러야만 저장돼서, 안 누르고 넘어가면 입력칸엔 새 시간이 보이는데
+  // 요일 칩("기본 08:15")과 실제 알림은 옛 시간 그대로였다 (2026-12-01). 이제 다 쓴 시간이면 잠깐 뒤 저장하고,
+  // 접거나 화면을 떠날 때도 저장한다 — 글자마다 알림을 다시 예약하지 않게 바로 저장하진 않는다.
   const [baseDraft, setBaseDraft] = useState<string | null>(null);
+  const draftRef = useRef<string | null>(null);
+  draftRef.current = baseDraft;
+
+  const saveBaseDraft = useCallback(() => {
+    const draft = draftRef.current;
+    if (draft !== null && isValidHHmm(draft) && draft !== useAppStore.getState().userSettings.departureTime) {
+      updateDepartureTime(draft);
+    }
+  }, [updateDepartureTime]);
+
+  useEffect(() => {
+    if (baseDraft === null || !isValidHHmm(baseDraft)) return;
+    const t = setTimeout(saveBaseDraft, 800);
+    return () => clearTimeout(t);
+  }, [baseDraft, saveBaseDraft]);
+
+  // 설정 화면을 떠날 때 덜 저장된 값을 버리지 않는다
+  useEffect(() => saveBaseDraft, [saveBaseDraft]);
 
   return (
     <View>
       <Pressable
         style={styles.summaryRow}
-        onPress={() => setOpen((v) => !v)}
+        onPress={() => {
+          if (open) {
+            saveBaseDraft();
+            setBaseDraft(null);
+          }
+          setOpen((v) => !v);
+        }}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
         accessibilityLabel={`외출 시간, ${describeSchedule({ base, weekdays })}`}
@@ -51,7 +77,7 @@ export function WeekdaySchedule() {
                   onPress={() => {
                     // 덜 쓴 시간이면 닫지 않는다 (저장된 줄 알고 넘어가지 않게)
                     if (!isValidHHmm(baseDraft)) return;
-                    updateDepartureTime(baseDraft);
+                    saveBaseDraft();
                     setBaseDraft(null);
                   }}
                   hitSlop={8}
