@@ -198,6 +198,20 @@ export function withAccent(scheme: Scheme, accent: AccentId): Palette {
 // 캐릭터·로고처럼 화면 밝기와 상관없이 같은 색이어야 하는 그림용
 export const BrandColors = light;
 
+// 캐릭터(말풍선) 몸통의 그라데이션 — 메인 색을 따른다. 화면 밝기와는 상관없다.
+const MASCOT_GRADIENTS: Record<AccentId, [string, string]> = {
+  indigo: ['#6366f1', '#7c3aed'],
+  violet: ['#8b5cf6', '#6d28d9'],
+  pink:   ['#ec4899', '#be185d'],
+  blue:   ['#3b82f6', '#1d4ed8'],
+  cyan:   ['#06b6d4', '#0e7490'],
+  slate:  ['#64748b', '#334155'],
+};
+
+export function mascotGradient(accent: AccentId): [string, string] {
+  return MASCOT_GRADIENTS[accent] ?? MASCOT_GRADIENTS[DEFAULT_ACCENT];
+}
+
 // 목적별 색상 맵
 export type PurposeColorMap = Record<string, {
   chip: string;
@@ -207,11 +221,7 @@ export type PurposeColorMap = Record<string, {
 }>;
 
 export function buildPurposeColors(c: Palette): PurposeColorMap {
-  return {
-    indigo:  { chip: c.indigo600,  section: c.indigo600,  badge: c.indigo50,  badgeText: c.indigoText },
-    orange:  { chip: c.orangeChip, section: c.orangeChip, badge: c.orange50,  badgeText: c.orangeText },
-    violet:  { chip: c.violet600,  section: c.violet600,  badge: c.violet50,  badgeText: c.violet600 },
-    rose:    { chip: c.rose500,    section: c.rose500,    badge: c.rose50,    badgeText: c.rose500 },
-    amber:   { chip: c.amber500,   section: c.amber500,   badge: c.amber50,   badgeText: c.amber500 },
-  };
+  // 모든 목적이 앱 메인 색 하나를 쓴다 (2026-12-01). 키는 constants/purposes.ts의 color 값이라 그대로 둔다.
+  const accent = { chip: c.indigo600, section: c.indigo600, badge: c.indigo50, badgeText: c.indigoText };
+  return { indigo: accent, orange: accent, violet: accent, rose: accent, amber: accent };
 }

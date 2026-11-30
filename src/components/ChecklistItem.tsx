@@ -68,7 +68,7 @@ function getTierColor(Colors: Palette, tier: ChecklistItemType['tier'], purposeC
     case 1:
       return Colors.sky500;
     case 2:
-      return purposeColor ?? Colors.violet600;
+      return purposeColor ?? Colors.indigo600;
     case 3:
       return Colors.slate500;
     default:

@@ -22,7 +22,7 @@ export function AiSuggestionCard({ suggestions, onAccept, onReject }: AiSuggesti
   return (
     <View style={styles.card}>
       <View style={styles.header}>
-        <Sparkles size={14} color={Colors.violet600} />
+        <Sparkles size={14} color={Colors.indigoText} />
         <Text style={styles.title}>일정 기반 제안</Text>
       </View>
 

@@ -1,7 +1,8 @@
 import React from 'react';
 import { Circle, Defs, LinearGradient, Path, Rect, Stop, Svg } from 'react-native-svg';
 // 캐릭터는 화면 밝기와 상관없이 같은 색이다.
-import { BrandColors as Colors } from '../constants/colors';
+import { BrandColors as Colors, mascotGradient } from '../constants/colors';
+import { useAccent } from '../constants/theme';
 
 // 앱 아이콘의 느낌표 말풍선. 평소 화면에는 로고(logo)로만 작게 나오고,
 // 상태 화면(다 챙김·빈 목록·실패)에서만 얼굴이 생긴다 — 매일 보는 화면은 조용하게 둔다.
@@ -18,6 +19,8 @@ const BUBBLE =
 const LINE = { stroke: Colors.white, strokeWidth: 3.5, strokeLinecap: 'round', fill: 'none' } as const;
 
 export function Mascot({ mood = 'idle', size = 72 }: MascotProps) {
+  // 몸통 색은 앱 색상(설정 > 화면)을 따른다. 얼굴·체크 표시는 고정.
+  const [from, to] = mascotGradient(useAccent());
   return (
     // 장식이라 화면 낭독기는 건너뛴다 — 옆의 글이 같은 내용을 말한다.
     <Svg
@@ -29,8 +32,8 @@ export function Mascot({ mood = 'idle', size = 72 }: MascotProps) {
     >
       <Defs>
         <LinearGradient id="mascotBody" x1="0" y1="0" x2="1" y2="1">
-          <Stop offset="0" stopColor="#6366f1" />
-          <Stop offset="1" stopColor={Colors.violet600} />
+          <Stop offset="0" stopColor={from} />
+          <Stop offset="1" stopColor={to} />
         </LinearGradient>
       </Defs>
       <Path d={BUBBLE} fill="url(#mascotBody)" />
