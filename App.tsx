@@ -25,6 +25,7 @@ import { AlarmService } from '@/services/alarm/AlarmService';
 import { AlarmOverlay } from '@/components/AlarmOverlay';
 import { PaywallSheet } from '@/components/PaywallSheet';
 import { HolidayService } from '@/services/holiday/HolidayService';
+import { BatteryService } from '@/services/battery/BatteryService';
 // 집 지오펜스 태스크 정의 — TaskManager.defineTask는 번들 최상위에서 돌아야 한다
 // (앱이 화면 없이 백그라운드로 깨어나도 태스크가 정의돼 있게). import만으로 정의된다.
 import { HomeGeofence } from '@/services/departure/homeGeofence';
@@ -146,12 +147,15 @@ export default function App() {
     whenHydrated().then(() => AlarmService.checkRinging()).catch(() => {});
     // 홈 위젯에서 누른 [챙김] (C3)
     applyWidgetChecks().catch(() => {});
+    // 출발 시간대에 열었으면 배터리를 본다 (낮으면 보조배터리)
+    BatteryService.check().catch(() => {});
     const appStateSub = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
         whenHydrated().then(() => AlarmService.checkRinging()).catch(() => {});
         // 자리를 비운 사이 울린 출발 알림이 반복 놓침을 짚었으면 기록한다
         whenHydrated().then(() => NotificationService.recordDisplayedNudge()).catch(() => {});
         applyWidgetChecks().catch(() => {});
+        BatteryService.check().catch(() => {});
         syncWalkingDetection();
         HomeGeofence.sync();
         // 설정에서 '알람 및 리마인더'를 켜고(끄고) 돌아왔으면 알림 예약을 다시 맞춘다

@@ -141,7 +141,9 @@ export interface UserSettings {
   // 온보딩을 마친 날 "YYYY-MM-DD" — 자기 전 정리를 처음 14일은 매일 보내는 기준 (외출-감지-재설계 5장).
   // 이 필드 전에 온보딩한 기기는 null → App.tsx가 처음 본 날로 채운다.
   onboardedDate: string | null;
-  disabledWeatherItems: string[]; // 사용자가 영구적으로 끈 날씨 트리거 항목 라벨 (예: '우산')
+  disabledWeatherItems: string[]; // 사용자가 영구적으로 끈 날씨 트리거 항목 라벨 (예: '우산') — 배터리 항목도 같이
+  // 배터리가 낮을 때 넣는 물건 이름 (utils/battery.ts) — 없으면 '보조배터리'
+  batteryItemLabel?: '보조배터리' | '충전기';
   disabledPurposeItems: string[]; // 사용자가 영구적으로 끈 목적별 준비물 — "purposeId:라벨" 형식
                                    // (같은 라벨이 여러 목적에 중복 등장해서 목적별로 구분 필요)
   customKeywords: Partial<Record<PurposeId, string[]>>; // 목적 자동감지에 추가할 사용자 키워드

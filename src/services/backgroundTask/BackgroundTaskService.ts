@@ -10,6 +10,7 @@ import { OutingLog } from '@/services/nightly/outingLog';
 import { NightlyService } from '@/services/nightly/NightlyService';
 import { TransitStatusService } from '@/services/transit/TransitStatusService';
 import { NotificationService } from '@/services/notification/NotificationService';
+import { BatteryService } from '@/services/battery/BatteryService';
 
 // iOS는 'com.transistorsoft.'로 시작하고 Info.plist BGTaskSchedulerPermittedIdentifiers에 있는 id만 돌린다.
 const DEPARTURE_TASK_ID = 'com.transistorsoft.ahmatda-departure-check';
@@ -90,6 +91,8 @@ export const BackgroundTaskService = {
     if (!userSettings.onboarded) return;
     if (currentWindow(scheduleOf(useAppStore.getState()), new Date()) === null) return;
 
+    // 나갈 때 배터리가 낮으면 체크리스트에 보조배터리 — 바뀌면 떠 있는 출발 알림도 같이 바뀐다
+    await BatteryService.check().catch(() => {});
     await WifiMonitorService.checkOnce();
     // 출발 알림이 울렸으면 거기서 짚은 반복 놓침을 기록한다 (같은 물건 7일에 한 번)
     await NotificationService.recordDisplayedNudge().catch(() => {});

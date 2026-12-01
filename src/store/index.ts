@@ -19,6 +19,7 @@ import { migrateV0toV1, migrateV1toV2, seedUpdatedAt } from './migrations';
 import { ManualPurpose, isManualPurposeToday, restoredPurposeState } from './manualPurpose';
 import { countRecentForgotten, getForgottenBadge } from '../utils/forgotten';
 import { withForgetNudge, type ForgetNudge } from '../utils/forgetNudge';
+import { BATTERY_ITEM_LABELS, DEFAULT_BATTERY_ITEM, batteryBadge, nextBatteryLow, type BatteryItemLabel, type BatteryLow } from '../utils/battery';
 import { BILLING_TEST, canUse, effectiveVoiceId, type Feature } from '../services/billing/entitlements';
 import { pruneHintCache, recordCall, type AiSuggestion } from '../services/ai/hints';
 import type { PersonalizePlan } from '../services/personalize/importPlan';
@@ -73,6 +74,8 @@ interface AppState {
   forgottenHistory: ForgottenRecord[];
   // 반복 놓침을 알림에서 짚은 날과 물건 — 같은 물건 7일에 한 번, 하루 한 가지 (utils/forgetNudge.ts)
   forgetNudges: ForgetNudge[];
+  // 오늘 나갈 때 배터리가 낮았다 — 체크리스트에 보조배터리 (utils/battery.ts). 그날만 쓴다.
+  batteryLow: BatteryLow | null;
   // 다 챙긴 날 (YYYY-MM-DD, 최근 것만) — 다 챙김 배너의 "N일째" (C7)
   packedDays: string[];
   // 그날만 쉰다고 한 날 (오늘만 건너뛰기·공휴일에 쉬어요) — 날짜별 계획은 지나면 지워져서 연속 기록이 따로 기억한다
@@ -318,6 +321,8 @@ interface AppActions {
   completeOnboarding: () => void;
   ensureOnboardedDate: () => void;
   setWeatherItemEnabled: (label: string, enabled: boolean) => void;
+  setBatteryItemLabel: (label: BatteryItemLabel) => void;
+  applyBatteryLevel: (level: number) => void;
   setPurposeItemEnabled: (purposeId: PurposeId, label: string, enabled: boolean) => void;
   addCustomKeyword: (purposeId: PurposeId, keyword: string) => void;
   removeCustomKeyword: (purposeId: PurposeId, keyword: string) => void;
@@ -526,6 +531,7 @@ const defaultState: AppState = {
 
   forgottenHistory: [],
   forgetNudges: [],
+  batteryLow: null,
   packedDays: [],
   restDays: [],
   trips: [],
@@ -919,6 +925,22 @@ export const useAppStore = create<AppStore>()(
           });
         }
 
+        // tier 1 — 배터리 (날씨와 상관없이, 오늘 나갈 때 낮았으면). 지우면 날씨 항목처럼 영구히 꺼진다.
+        const { batteryLow } = get();
+        const batteryLabel = userSettings.batteryItemLabel ?? DEFAULT_BATTERY_ITEM;
+        if (batteryLow?.date === getTodayString() && isWeatherItemEnabled(batteryLabel) && !items.some((i) => i.label === batteryLabel)) {
+          items.push({
+            id: nextId(),
+            label: batteryLabel,
+            icon: 'battery',
+            tier: 1,
+            badge: batteryBadge(batteryLow),
+            checked: wasChecked.get(batteryLabel) ?? false,
+            temp: false,
+            permanent: false,
+          });
+        }
+
         // tier 2 — 목적별
         if (purposeId) {
           const purpose = PURPOSES[purposeId];
@@ -1190,6 +1212,32 @@ export const useAppStore = create<AppStore>()(
               : appendUnique(state.userSettings.disabledWeatherItems, label),
           })
         ),
+
+      // 이름을 바꾸면 꺼 둔 상태도 새 이름으로 옮긴다 (켜고 끄기는 disabledWeatherItems에 이름으로 남는다)
+      setBatteryItemLabel: (label) => {
+        const state = get();
+        const prev = state.userSettings.batteryItemLabel ?? DEFAULT_BATTERY_ITEM;
+        if (prev === label || !BATTERY_ITEM_LABELS.includes(label)) return;
+        const disabled = state.userSettings.disabledWeatherItems;
+        const wasOff = disabled.includes(prev);
+        set(patchSettings(state, {
+          batteryItemLabel: label,
+          disabledWeatherItems: wasOff ? appendUnique(disabled.filter((l) => l !== prev), label) : disabled.filter((l) => l !== label),
+        }));
+        get().buildChecklist();
+      },
+
+      // 배터리를 쟀다 (services/battery/BatteryService.ts) — 바뀌었을 때만 다시 조립한다
+      applyBatteryLevel: (level) => {
+        const state = get();
+        const today = getTodayString();
+        const label = state.userSettings.batteryItemLabel ?? DEFAULT_BATTERY_ITEM;
+        const checked = state.checklist.some((i) => i.label === label && i.checked && i.tier === 1);
+        const next = nextBatteryLow(state.batteryLow, level, today, checked);
+        if (next === state.batteryLow) return;
+        set({ batteryLow: next });
+        if (state.checklistDate === today) get().buildChecklist();
+      },
 
       setPurposeItemEnabled: (purposeId, label, enabled) =>
         set((state) => {
@@ -1485,6 +1533,7 @@ export const useAppStore = create<AppStore>()(
         feedbackHistory: state.feedbackHistory,
         forgottenHistory: state.forgottenHistory,
         forgetNudges: state.forgetNudges,
+        batteryLow: state.batteryLow,
         // 권한 — id 목록과 확인 시각만 (구매 영수증은 저장하지 않는다)
         entitlements: state.entitlements,
         packedDays: state.packedDays,

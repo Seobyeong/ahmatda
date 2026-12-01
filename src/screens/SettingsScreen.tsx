@@ -22,6 +22,7 @@ import { getEffectiveDelta } from '../utils/temperature';
 import { getTodayString } from '../utils/time';
 import { isOneOff } from '../utils/routines';
 import { useAppStore } from '../store';
+import { BATTERY_ITEM_LABELS, DEFAULT_BATTERY_ITEM } from '../utils/battery';
 import { CalendarService } from '../services/calendar/CalendarService';
 import { WifiMonitorService } from '../services/wifi/WifiMonitorService';
 import { HomeGeofence } from '../services/departure/homeGeofence';
@@ -198,6 +199,8 @@ export function SettingsScreen() {
   const removePermanentRoutine = useAppStore((s) => s.removePermanentRoutine);
   const setRoutineDays = useAppStore((s) => s.setRoutineDays);
   const setWeatherItemEnabled = useAppStore((s) => s.setWeatherItemEnabled);
+  const batteryItemLabel = useAppStore((s) => s.userSettings.batteryItemLabel ?? DEFAULT_BATTERY_ITEM);
+  const setBatteryItemLabel = useAppStore((s) => s.setBatteryItemLabel);
   const setPurposeItemEnabled = useAppStore((s) => s.setPurposeItemEnabled);
   const addCustomKeyword = useAppStore((s) => s.addCustomKeyword);
   const removeCustomKeyword = useAppStore((s) => s.removeCustomKeyword);
@@ -578,6 +581,38 @@ export function SettingsScreen() {
             </View>
           );
         })}
+
+        {/* 배터리 — 날씨는 아니지만 같은 "그날 조건이 맞으면 뜨는 항목"이라 여기 둔다 (utils/battery.ts) */}
+        <View style={styles.weatherRow}>
+          <View style={styles.weatherTextArea}>
+            <Text style={styles.routineLabel}>{batteryItemLabel}</Text>
+            <Text style={styles.weatherDescription}>나갈 때 휴대폰 배터리가 30% 아래면 표시</Text>
+          </View>
+          <SettingSwitch
+            value={!disabledWeatherItems.includes(batteryItemLabel)}
+            onValueChange={(value) => setWeatherItemEnabled(batteryItemLabel, value)}
+            accessibilityLabel={`${batteryItemLabel}, 나갈 때 휴대폰 배터리가 30% 아래면 표시`}
+          />
+        </View>
+        {!disabledWeatherItems.includes(batteryItemLabel) ? (
+          <View style={styles.dayChipRow}>
+            {BATTERY_ITEM_LABELS.map((label) => {
+              const active = label === batteryItemLabel;
+              return (
+                <Pressable
+                  key={label}
+                  style={[styles.dayChip, styles.batteryChip, active && styles.dayChipActive]}
+                  onPress={() => setBatteryItemLabel(label)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: active }}
+                  accessibilityLabel={`배터리가 낮을 때 ${label} 넣기`}
+                >
+                  <Text style={[styles.dayChipText, active && styles.dayChipTextActive]}>{label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
 
         {purposeId && (
           <>
@@ -1070,6 +1105,10 @@ const useStyles = makeStyles(({ Colors, Role }) => ({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: Colors.slate100,
+  },
+  batteryChip: {
+    width: 'auto',
+    paddingHorizontal: 12,
   },
   dayChipActive: {
     backgroundColor: Colors.indigo600,

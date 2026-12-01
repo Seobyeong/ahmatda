@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Pressable, Text, View } from 'react-native';
 import {
+  BatteryLow,
   Briefcase,
   Check,
   Circle,
@@ -33,6 +34,7 @@ interface ChecklistItemProps {
 
 const ICONS: Record<string, typeof Check> = {
   umbrella: Umbrella,
+  battery: BatteryLow,
   wind: Wind,
   droplets: Droplets,
   key: Key,
