@@ -17,28 +17,28 @@
     <td align="center"><img src="screenshots/leave-alert.png" width="250" alt="떠나기 알림"></td>
   </tr>
   <tr>
-    <td align="center"><b>오늘의 체크리스트</b><br>목적(출근)을 고르면 준비물이 자동으로 붙음</td>
+    <td align="center"><b>오늘의 체크리스트</b><br>목적(출근)을 고르면 준비물이 자동으로 붙고, 챙긴 것은 접힘</td>
     <td align="center"><b>나에게 맞춘 체감온도</b><br>계산 근거와 시간대별 예보, 옷차림 피드백</td>
-    <td align="center"><b>떠나기</b><br>안 챙긴 게 남아 있으면 알림으로 한 번 더</td>
+    <td align="center"><b>떠나기</b><br>안 챙긴 게 남아 있으면 알림으로 한 번 더, 알림에서 바로 챙김</td>
   </tr>
   <tr>
     <td align="center"><img src="screenshots/dark-mode.png" width="250" alt="다크 모드"></td>
-    <td align="center"><img src="screenshots/settings.png" width="250" alt="설정 - 시간과 알림"></td>
-    <td align="center"><img src="screenshots/settings-display.png" width="250" alt="설정 - 화면과 연결"></td>
+    <td align="center"><img src="screenshots/settings.png" width="250" alt="설정 묶음 목록"></td>
+    <td align="center"><img src="screenshots/settings-alerts.png" width="250" alt="설정 - 시간과 알림"></td>
   </tr>
   <tr>
     <td align="center"><b>다크 모드</b><br>기기 설정을 따름</td>
-    <td align="center"><b>설정 · 시간과 알림</b><br>요일별 외출 시간, 알림 성향, 알림 말투</td>
-    <td align="center"><b>설정 · 화면과 연결</b><br>앱 색상 6가지, 길찾기 앱, AI 연결</td>
+    <td align="center"><b>설정</b><br>시간·체크리스트·날씨·외출 감지·버스·화면·연결을 묶음별로</td>
+    <td align="center"><b>설정 · 시간과 알림</b><br>외출 시간, 알림 성향, 알림 말투</td>
   </tr>
 </table>
 
 <p align="center">
   <img src="screenshots/widget.png" width="400" alt="Android 홈 위젯"><br>
-  <b>Android 홈 위젯</b> — 출발 시각과 아직 안 챙긴 것, 바로 떠나기
+  <b>Android 홈 위젯</b> — 출발 시각과 아직 안 챙긴 것, 위젯에서 바로 챙김·떠나기
 </p>
 
-<sub>Android 에뮬레이터에서 찍은 화면입니다 (2026-11-25). 새 캐릭터·앱 아이콘(2026-12-01)이 들어가기 전 화면입니다.</sub>
+<sub>Android 에뮬레이터에서 찍은 화면입니다 (2026-12-01).</sub>
 
 ## 왜 만들었나
 
