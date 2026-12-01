@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useTheme } from '@/constants/theme';
-import { View } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useAppStore } from '@/store';
 import { OnboardingScreen } from '@/screens/OnboardingScreen';
 import { DashboardScreen } from '@/screens/DashboardScreen';
 import { SettingsScreen } from '@/screens/SettingsScreen';
+import { LoadingSkeleton } from '@/components/LoadingSkeleton';
 
 export type SettingsSection = 'time' | 'checklist' | 'weather' | 'departure' | 'transit' | 'display' | 'connect' | 'advanced';
 
@@ -42,7 +42,8 @@ export default function AppNavigator() {
   const onboarded = useAppStore(state => state.userSettings.onboarded);
 
   if (!hydrated) {
-    return <View style={{ flex: 1, backgroundColor: Colors.bgDefault }} />;
+    // 빈 바탕 대신 대시보드 모양의 실루엣을 보여 준다 (복원은 보통 순식간이지만 기기가 느리면 길어진다)
+    return <LoadingSkeleton />;
   }
 
   return (
