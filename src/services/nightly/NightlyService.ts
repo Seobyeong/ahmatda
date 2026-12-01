@@ -10,6 +10,8 @@
 import { NotificationService, type NightlyEntry } from '@/services/notification/NotificationService';
 import { buildTomorrowPreview, type PreviewItem } from '@/utils/tomorrowPreview';
 import { countRecentForgotten } from '@/utils/forgotten';
+import { packedStreak } from '@/utils/streak';
+import { STREAK_MILESTONES } from '@/constants/alertVoices';
 import {
   DEPARTURE_ALERT_LEAD_MS, getNextDailyDate, getTodayString, isValidHHmm, toDateString,
 } from '@/utils/time';
@@ -177,6 +179,11 @@ async function planOnce(fresh: boolean): Promise<void> {
       holiday: entries[0].holiday,
       trip: entries[0].trip,
     };
+    // 그날 다 챙기고 나가서 연속 기록이 이정표에 닿았으면 칭찬 한 줄 (못 챙긴 날은 말하지 않는다 — 끊김은 말하지 않음)
+    if (state.packedDays.includes(reviewed)) {
+      const days = packedStreak(state.packedDays, schedule, localDate(reviewed), state.restDays);
+      if (STREAK_MILESTONES.includes(days)) entries[0].streak = days;
+    }
     // 물어볼 공휴일이나 내일 떠나는 여행이 있으면 건너뛰지 않는다 — 알릴 기회가 이 알림이다.
     if ((entries[0].holiday || entries[0].trip) && entries[0].variant === 'skip') entries[0].variant = 'preview';
   }

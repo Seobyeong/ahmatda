@@ -1,4 +1,4 @@
-import { VOICES, renderAlert, type AlertVars } from './alertVoices';
+import { VOICES, renderAlert, renderReaction, type AlertVars, type ReactionKind } from './alertVoices';
 
 const vars: AlertVars = { items: ['우산', '노트북', '충전기'], count: 3, departureTime: '08:30' };
 const none: AlertVars = { items: [], count: 0, departureTime: '08:30' };
@@ -47,5 +47,41 @@ describe('renderAlert — 특수 문자', () => {
   it('물건 이름의 $ 기호를 그대로 둔다', () => {
     const v = { items: ['$$ 현금', "a$&b"], count: 2, departureTime: '08:30' };
     expect(renderAlert('urgent', 'custom', '{물건} 챙겼어?', v).title).toBe("$$ 현금, a$&b 챙겼어?");
+  });
+});
+
+describe('renderReaction — 반응 문구', () => {
+  const kinds: ReactionKind[] = ['praise', 'praiseEssential', 'streak', 'repeatForget'];
+
+  it('모든 캐릭터가 모든 반응 문구를 갖고, 빈칸이 남지 않는다', () => {
+    for (const v of VOICES) {
+      for (const k of kinds) {
+        const text = renderReaction(k, v.id, { items: ['우산'], times: 3, days: 7 });
+        expect(text.length).toBeGreaterThan(0);
+        expect(text).not.toMatch(/\{[^}]*\}/);
+      }
+    }
+  });
+
+  it('빈칸을 채운다', () => {
+    expect(renderReaction('streak', 'basic', { days: 7 })).toContain('7일째');
+    const nudge = renderReaction('repeatForget', 'friend', { items: ['우산'], times: 3 });
+    expect(nudge).toContain('우산');
+    expect(nudge).toContain('3');
+  });
+
+  it('꼭 챙김 물건이 없으면 물건 없는 칭찬으로', () => {
+    expect(renderReaction('praiseEssential', 'mom', { items: [] })).toBe(renderReaction('praise', 'mom'));
+  });
+
+  it('기본 말투의 칭찬은 지금까지의 배너 문구와 같다', () => {
+    expect(renderReaction('praise', 'basic')).toBe('이대로 나가면 돼요.');
+  });
+
+  it('직접 쓰기 말투는 기본 말투 문장으로', () => {
+    for (const k of kinds) {
+      expect(renderReaction(k, 'custom', { items: ['우산'], times: 2, days: 3 }))
+        .toBe(renderReaction(k, 'basic', { items: ['우산'], times: 2, days: 3 }));
+    }
   });
 });

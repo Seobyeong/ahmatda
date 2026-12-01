@@ -9,6 +9,7 @@ import { AwayPlaceService } from '@/services/departure/AwayPlaceService';
 import { OutingLog } from '@/services/nightly/outingLog';
 import { NightlyService } from '@/services/nightly/NightlyService';
 import { TransitStatusService } from '@/services/transit/TransitStatusService';
+import { NotificationService } from '@/services/notification/NotificationService';
 
 // iOS는 'com.transistorsoft.'로 시작하고 Info.plist BGTaskSchedulerPermittedIdentifiers에 있는 id만 돌린다.
 const DEPARTURE_TASK_ID = 'com.transistorsoft.ahmatda-departure-check';
@@ -90,6 +91,8 @@ export const BackgroundTaskService = {
     if (currentWindow(scheduleOf(useAppStore.getState()), new Date()) === null) return;
 
     await WifiMonitorService.checkOnce();
+    // 출발 알림이 울렸으면 거기서 짚은 반복 놓침을 기록한다 (같은 물건 7일에 한 번)
+    await NotificationService.recordDisplayedNudge().catch(() => {});
     // 출발 알림 시각의 태스크·15분 폴링 — 버스 도착을 새로 받아 잠금화면·위젯을 맞춘다 (창 안에서만)
     await TransitStatusService.refresh().catch(() => {});
   },

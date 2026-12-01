@@ -6,10 +6,12 @@ import notifee, {
   TimestampTrigger,
   RepeatFrequency,
 } from '@notifee/react-native';
-import { DEPARTURE_WINDOW_MS, toDateString } from '@/utils/time';
+import { DEPARTURE_WINDOW_MS, getTodayString, toDateString } from '@/utils/time';
 import { departureAlertContent, sortByUrgency, type DepartureSnapshot } from '@/utils/departureSnapshot';
 import { ChecklistItem } from '@/types';
-import { renderAlert, type AlertKind, type AlertVars } from '@/constants/alertVoices';
+import { renderAlert, renderReaction, type AlertKind, type AlertVars } from '@/constants/alertVoices';
+import { pickForgetNudge } from '@/utils/forgetNudge';
+import { countRecentForgotten } from '@/utils/forgotten';
 import { scheduleOf, useAppStore } from '@/store';
 import {
   DEPARTURE_ALERT_PREFIX, currentWindow, formatHm, holidayOn, isUnansweredHoliday, nextDeparture, oneOffAlertId,
@@ -112,6 +114,36 @@ function voiceText(kind: AlertKind, vars: Omit<AlertVars, 'departureTime'>, depa
   return renderAlert(kind, s.alertVoice, s.customAlertText, { ...vars, departureTime: time });
 }
 
+// 반복 놓침 짚기 (docs/캐릭터-설계.md 5.2) — 오늘 울리는 출발 전·마지막 확인 알림의 제목만 바꾼다.
+// 고르기만 하고 기록은 하지 않는다 — 기록은 알림이 실제로 보였을 때(recordShownNudge). 예약만 하고
+// 취소되거나(오늘 건너뛰기·시간 변경) 실패한 알림이 그 물건의 7일 기회를 쓰지 않게.
+// unchecked를 안 주면 지금 체크리스트의 안 챙긴 것 전부 (출발 알림의 요약은 앞의 2개만 담아서).
+function forgetNudgeFor(date: string, unchecked?: readonly string[]): { label: string; title: string } | null {
+  // 복원 전(백그라운드에서 막 깨어난 때)이면 짚은 기록이 비어 보인다 — 짚지 않는다.
+  if (!useAppStore.persist.hasHydrated()) return null;
+  const state = useAppStore.getState();
+  if (date !== getTodayString() || state.checklistDate !== date) return null;
+  unchecked ??= state.checklist.filter((i) => !i.checked).map((i) => i.label);
+  // 오늘 놓친 기록은 빼고 센다 — 지금 경고하는 이번 외출을 "놓친 횟수"에 넣지 않게.
+  const counts = countRecentForgotten(state.forgottenHistory.filter((r) => r.date !== date), date);
+  const nudge = pickForgetNudge(unchecked, counts, state.forgetNudges, date);
+  if (!nudge) return null;
+  return {
+    label: nudge.label,
+    title: renderReaction('repeatForget', state.userSettings.alertVoice, { items: [nudge.label], times: nudge.times }),
+  };
+}
+
+// 짚은 알림이 보였다 — 오늘 짚은 것으로 기록한다 (하루 한 가지, 같은 물건 7일에 한 번).
+function recordShownNudge(label: string | undefined): void {
+  if (label && useAppStore.persist.hasHydrated()) useAppStore.getState().recordForgetNudge(label);
+}
+
+// 출발 알림 data — 날짜, [{물건} 챙김] 물건, 제목에서 짚은 물건(울린 뒤 기록용)
+function departureData(date: string, checkLabel: string | undefined, nudge: string | undefined): Record<string, string> {
+  return { date, ...(checkLabel ? { checkLabel } : {}), ...(nudge ? { nudge } : {}) };
+}
+
 // 출발 알림 예약 — 체크할 때마다 불리므로 내용·시각이 그대로인 예약은 다시 걸지 않는다.
 // 여러 번 연달아 불려도 겹쳐 돌지 않게 한 줄로 세운다.
 const alertSignatures = new Map<string, string>();
@@ -147,6 +179,8 @@ export interface NightlyEntry {
   holiday?: NightlyHoliday | null;
   // 다음 날 출발하는 여행 짐 (C5) — "'부산 여행' 짐 4개 남았어요"
   trip?: string | null;
+  // 이 밤으로 연속 다 챙김이 이정표(3·7·14·30일)에 닿았으면 그 일수 — 피드백 알림(full) 본문에 칭찬 한 줄
+  streak?: number | null;
 }
 
 const NIGHTLY_ID_PREFIX = 'nightly-check-';
@@ -166,6 +200,13 @@ function nightlyContent(entry: NightlyEntry) {
   return entry.trip ? { ...content, body: `${content.body}\n${entry.trip}` } : content;
 }
 
+// 연속 다 챙김 칭찬 한 줄 — 본문 맨 앞에 (오늘 잘한 일을 말하고 나서 다음 외출 이야기, docs/캐릭터-설계.md 5.1).
+// 새 알림은 만들지 않는다 — 그날 밤 알림을 건너뛰면 칭찬도 없다 (다 챙김 배너의 "N일째"는 그대로 보인다).
+function streakLine(entry: NightlyEntry): string {
+  if (!entry.streak) return '';
+  return `${renderReaction('streak', useAppStore.getState().userSettings.alertVoice, { days: entry.streak })}\n`;
+}
+
 function nightlyBase(entry: NightlyEntry) {
   const noItems = { items: [], count: 0 };
   const android = {
@@ -179,7 +220,7 @@ function nightlyBase(entry: NightlyEntry) {
     return {
       id:    nightlyId(entry),
       title: `${h.dayLabel}은 ${withIeyo(h.name)}${span}`,
-      body:  `평소처럼 나가세요? 대답이 없으면 평소처럼 알려 드려요.${entry.highlight ? `
+      body:  `${streakLine(entry)}평소처럼 나가세요? 대답이 없으면 평소처럼 알려 드려요.${entry.highlight ? `
 다음 외출: ${entry.highlight}` : ''}`,
       data:  { holidayDates: h.dates.join(',') },
       android: {
@@ -196,7 +237,7 @@ function nightlyBase(entry: NightlyEntry) {
     return {
       id:    nightlyId(entry),
       title: voiceText('nightlyPreview', noItems).title,
-      body:  `${entry.departure ? `${entry.departure} 출발 · ` : ''}${entry.highlight ?? '눌러서 미리 확인해 보세요'}`,
+      body:  `${streakLine(entry)}${entry.departure ? `${entry.departure} 출발 · ` : ''}${entry.highlight ?? '눌러서 미리 확인해 보세요'}`,
       android,
     };
   }
@@ -204,7 +245,7 @@ function nightlyBase(entry: NightlyEntry) {
   return {
     id:    nightlyId(entry),
     title: voiceText('nightly', noItems).title,
-    body:  `착장 피드백을 남기고, ${entry.departure ? `${entry.departure} 출발` : '다음 외출'} 전에 챙길 것도 미리 봐두세요.${extra}`,
+    body:  `${streakLine(entry)}착장 피드백을 남기고, ${entry.departure ? `${entry.departure} 출발` : '다음 외출'} 전에 챙길 것도 미리 봐두세요.${extra}`,
     android: {
       ...android,
       actions: [
@@ -312,9 +353,11 @@ export const NotificationService = {
       const content = departureAlertContent(snapshot, alertDay);
       // 울릴 날의 목록을 아직 모르면(다른 날 예약) 물건을 말하지 않는다.
       const fresh = snapshot.date === alertDay;
-      const title = voiceText('departure', fresh
-        ? { items: snapshot.labels ?? [], count: snapshot.remaining }
-        : { items: [], count: 0 }, formatHm(p.departure)).title;
+      const nudge = fresh && snapshot.remaining > 0 ? forgetNudgeFor(alertDay) : null;
+      const title = nudge?.title
+        ?? voiceText('departure', fresh
+          ? { items: snapshot.labels ?? [], count: snapshot.remaining }
+          : { items: [], count: 0 }, formatHm(p.departure)).title;
 
       const trigger: TimestampTrigger = {
         type:         TriggerType.TIMESTAMP,
@@ -325,7 +368,8 @@ export const NotificationService = {
       // 다른 날 예약은 일반 문구라 체크해도 그대로다 — 같으면 건너뛴다 (보통 오늘 것 하나만 다시 건다).
       const holiday = p.holiday ?? null;
       // 울릴 날의 목록을 알 때만 물건 버튼을 단다 (다른 날 예약은 일반 문구)
-      const checkLabel = fresh && snapshot.remaining > 0 ? snapshot.labels?.[0] : undefined;
+      // 짚은 물건이 있으면 그 물건 버튼 — 제목과 버튼이 다른 물건을 말하지 않게
+      const checkLabel = fresh && snapshot.remaining > 0 ? nudge?.label ?? snapshot.labels?.[0] : undefined;
       // 예약 방식(정확한 알람인지)도 넣는다 — 권한이 바뀌면 같은 내용이라도 다시 걸어야 한다
       const signature = JSON.stringify([p.alertAt.getTime(), p.weekly, title, content, holiday, checkLabel ?? null, !!alarmManager]);
       if (alertSignatures.get(p.id) === signature && existing.includes(p.id)) continue;
@@ -335,7 +379,7 @@ export const NotificationService = {
           id:      p.id,
           title,
           body:    departureBody(content.detail, holiday),
-          data:    checkLabel ? { date: alertDay, checkLabel } : { date: alertDay },
+          data:    departureData(alertDay, checkLabel, nudge?.label),
           android: {
             channelId:     CHANNEL_CHECKLIST,
             pressAction:   { id: 'open-checklist', launchActivity: 'default' },
@@ -351,6 +395,17 @@ export const NotificationService = {
       // 예약이 된 뒤에만 기억한다 — 실패했으면 다음에 다시 건다.
       alertSignatures.set(p.id, signature);
     }
+  },
+
+  // 예약해 둔 출발 알림이 울렸으면 거기서 짚은 물건을 기록한다 — 예약 알림은 울린 때를 직접 알 수 없어서,
+  // 앱 복귀·출발 시각 백그라운드 확인에서 떠 있는 알림을 보고 기록한다.
+  async recordDisplayedNudge(): Promise<void> {
+    const today = getTodayString();
+    const shown = (await notifee.getDisplayedNotifications()).find(
+      (n) => (n.id ?? '').startsWith(DEPARTURE_ALERT_PREFIX) && n.notification?.data?.date === today
+    );
+    const label = shown?.notification?.data?.nudge;
+    if (typeof label === 'string') recordShownNudge(label);
   },
 
   // 잠금화면 출발 상태 갱신 — 이미 떠 있을 때만 내용을 바꾼다.
@@ -375,12 +430,15 @@ export const NotificationService = {
     const holiday = holidayOf(schedule, window.departure);
     const date = toDateString(window.departure);
     // 목록이 그날 것일 때만 물건 버튼 (어제 목록의 물건을 챙김으로 만들지 않게)
-    const checkLabel = snapshot.date === date && snapshot.remaining > 0 ? snapshot.labels?.[0] : undefined;
+    const nudge = snapshot.date === date && snapshot.remaining > 0 ? forgetNudgeFor(date) : null;
+    const checkLabel = snapshot.date === date && snapshot.remaining > 0 ? nudge?.label ?? snapshot.labels?.[0] : undefined;
+    recordShownNudge(nudge?.label);
     await notifee.displayNotification({
       id:    displayed.id,
-      title: voiceText('departure', { items: snapshot.labels ?? [], count: snapshot.remaining }, formatHm(window.departure)).title,
+      title: nudge?.title
+        ?? voiceText('departure', { items: snapshot.labels ?? [], count: snapshot.remaining }, formatHm(window.departure)).title,
       body:  departureBody(snapshot.detail, holiday),
-      data:  checkLabel ? { date, checkLabel } : { date },
+      data:  departureData(date, checkLabel, nudge?.label),
       android: {
         channelId:     CHANNEL_CHECKLIST,
         pressAction:   { id: 'open-checklist', launchActivity: 'default' },
@@ -424,12 +482,14 @@ export const NotificationService = {
     const first = shownAt ?? Date.now();
     const timeoutAfter = Math.max(1000, LAST_CHECK_TIMEOUT_MS - (Date.now() - first));
     const text = voiceText('lastCheck', { items: unchecked.map((i) => i.label), count: unchecked.length });
+    const nudge = forgetNudgeFor(getTodayString(), unchecked.map((i) => i.label));
+    recordShownNudge(nudge?.label);
 
     await notifee.displayNotification({
       id:    LAST_CHECK_ID,
-      title: text.title,
+      title: nudge?.title ?? text.title,
       body:  withLead(text.lead, itemList(unchecked, LAST_CHECK_MAX_LABELS)),
-      data:  { date: toDateString(new Date()), checkLabel: unchecked[0]?.label ?? '', shownAt: String(first) },
+      data:  { date: toDateString(new Date()), checkLabel: nudge?.label ?? unchecked[0]?.label ?? '', shownAt: String(first) },
       android: {
         channelId:    CHANNEL_CHECKLIST,
         importance:   AndroidImportance.HIGH,
@@ -492,7 +552,7 @@ export const NotificationService = {
     const wanted = entries.filter((e) => e.variant !== 'skip');
     // 예약 방식(정확한 알람인지)도 넣는다 — 권한이 바뀌면 같은 내용이라도 다시 걸어야 한다
     const exact = await isExactAlarmPermitted();
-    const signature = JSON.stringify([voiceSignature(), exact, entries.map((e) => [e.at.getTime(), e.variant, e.highlight, e.repeat, e.departure, e.holiday ?? null, e.trip ?? null])]);
+    const signature = JSON.stringify([voiceSignature(), exact, entries.map((e) => [e.at.getTime(), e.variant, e.highlight, e.repeat, e.departure, e.holiday ?? null, e.trip ?? null, e.streak ?? null])]);
 
     const existing = await notifee.getTriggerNotificationIds();
     const wantedIds = new Set(wanted.map((e) => nightlyId(e)));

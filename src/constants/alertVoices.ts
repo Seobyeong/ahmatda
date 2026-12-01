@@ -21,6 +21,11 @@ interface VoiceLines {
   placeLeaveLead: string;
   nightly: string;
   nightlyPreview: string;
+  // 반응 문구 (docs/캐릭터-설계.md 5장) — 새 알림을 만들지 않고, 이미 있는 자리의 문구만 바꾼다.
+  praise: string;          // 다 챙김 배너
+  praiseEssential: string; // 다 챙김 배너, 꼭 챙김 항목이 있을 때 ({물건})
+  streak: string;          // 자기 전 정리 알림 본문 한 줄 — 3·7·14·30일째 ({일수})
+  repeatForget: string;    // 출발 전·마지막 확인 알림 제목 — 이번 주 여러 번 놓친 물건 ({물건} {횟수})
 }
 
 export interface AlertVoice {
@@ -44,6 +49,10 @@ export const VOICES: AlertVoice[] = [
       placeLeaveLead: '여기서 꺼내 쓴 물건 챙기셨나요?',
       nightly: '아맞다 — 오늘 하루 어땠나요?',
       nightlyPreview: '다음 외출에 챙길 게 있어요',
+      praise: '이대로 나가면 돼요.',
+      praiseEssential: '{물건}까지 챙겼어요. 이대로 나가면 돼요.',
+      streak: '{일수}일째 빠짐없이 챙겼어요 🎉',
+      repeatForget: '{물건}, 이번 주에 {횟수}번 놓쳤어요. 오늘은 꼭 🎒',
     },
   },
   {
@@ -59,6 +68,10 @@ export const VOICES: AlertVoice[] = [
       placeLeaveLead: '이곳에서 꺼내 쓰신 물건입니다.',
       nightly: '오늘 하루 수고 많으셨습니다',
       nightlyPreview: '다음 외출 준비물을 정리해 두었습니다',
+      praise: '완벽합니다. 이대로 출발하시면 됩니다.',
+      praiseEssential: '{물건}까지 확인했습니다. 완벽합니다.',
+      streak: '{일수}일 연속으로 빠짐없이 챙기셨습니다.',
+      repeatForget: '{물건}, 이번 주 {횟수}회 놓치셨습니다. 오늘은 챙겨 주십시오 🎒',
     },
   },
   {
@@ -74,6 +87,10 @@ export const VOICES: AlertVoice[] = [
       placeLeaveLead: '여기서 꺼낸 거 다 넣었지?',
       nightly: '오늘 어땠어? 춥진 않았어?',
       nightlyPreview: '다음에 나갈 때 이거 챙겨야 돼',
+      praise: '오 다 챙겼네ㅋㅋ 오늘 완벽',
+      praiseEssential: '{물건} 챙긴 거 봤어 👍',
+      streak: '벌써 {일수}일째 안 까먹었어!',
+      repeatForget: '{물건} 또 두고 가게? 이번 주만 {횟수}번이야 🎒',
     },
   },
   {
@@ -89,6 +106,10 @@ export const VOICES: AlertVoice[] = [
       placeLeaveLead: '꺼내 쓴 거 다시 넣었는지 봐 봐.',
       nightly: '오늘 옷은 따뜻하게 입었니?',
       nightlyPreview: '다음에 나갈 땐 이거 꼭 챙겨',
+      praise: '잘했네, 밥은 먹고 가',
+      praiseEssential: '{물건} 챙긴 거 봤다, 잘했어',
+      streak: '{일수}일째 안 빠뜨렸네, 기특하다',
+      repeatForget: '{물건} 이번 주에만 {횟수}번 두고 갔어, 오늘은 꼭 챙겨 🎒',
     },
   },
 ];
@@ -158,6 +179,37 @@ export function renderAlert(
   let title = lines[kind];
   if (title.includes('{물건}') && vars.items.length === 0) title = VOICES[0].lines[kind];
   return { title: fill(title, vars), lead: leadOf(lines) };
+}
+
+// ── 반응 문구 ──────────────────────────────────────────────
+// 칭찬은 자주, 반복 놓침은 드물게(한도는 utils/forgetNudge.ts). 비난·비교·실패 강조는 하지 않는다.
+// 직접 쓰기 말투에서는 기본 말투 문장으로 돌아간다 (직접 쓴 문장은 물건 알림 제목 하나뿐이라).
+
+// 연속 다 챙김을 말하는 날 — 매일 말하면 압박이 되므로 이 날들에만.
+export const STREAK_MILESTONES: readonly number[] = [3, 7, 14, 30];
+
+export type ReactionKind = 'praise' | 'praiseEssential' | 'streak' | 'repeatForget';
+
+export interface ReactionVars {
+  items?: string[]; // {물건} — 최대 2개
+  times?: number;   // {횟수}
+  days?: number;    // {일수}
+}
+
+export function renderReaction(
+  kind: ReactionKind,
+  voiceId: AlertVoiceId | undefined,
+  vars: ReactionVars = {}
+): string {
+  const lines = findVoice(voiceId === 'custom' ? DEFAULT_VOICE : voiceId).lines;
+  const names = (vars.items ?? []).slice(0, ITEM_NAMES_MAX).join(', ');
+  // 말할 물건이 없으면 물건 없는 칭찬으로
+  const template = kind === 'praiseEssential' && !names ? lines.praise : lines[kind];
+  return template
+    .replace(/\{물건\}/g, () => names)
+    .replace(/\{횟수\}/g, () => String(vars.times ?? 0))
+    .replace(/\{일수\}/g, () => String(vars.days ?? 0))
+    .trim();
 }
 
 // 설정 화면 미리보기 — "아 맞다" 알림이 이 말투로 어떻게 오는지.

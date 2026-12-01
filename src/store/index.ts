@@ -18,6 +18,7 @@ import { isOneOff, isRoutineActiveOn, pruneExpiredOneOffs } from '../utils/routi
 import { migrateV0toV1, migrateV1toV2, seedUpdatedAt } from './migrations';
 import { ManualPurpose, isManualPurposeToday, restoredPurposeState } from './manualPurpose';
 import { countRecentForgotten, getForgottenBadge } from '../utils/forgotten';
+import { withForgetNudge, type ForgetNudge } from '../utils/forgetNudge';
 import { pruneHintCache, recordCall, type AiSuggestion } from '../services/ai/hints';
 import type { PersonalizePlan } from '../services/personalize/importPlan';
 import type {
@@ -69,6 +70,8 @@ interface AppState {
 
   // 자주 까먹는 항목 학습 — 외출(Wi-Fi 이탈) 시점에 미체크였던 항목 기록
   forgottenHistory: ForgottenRecord[];
+  // 반복 놓침을 알림에서 짚은 날과 물건 — 같은 물건 7일에 한 번, 하루 한 가지 (utils/forgetNudge.ts)
+  forgetNudges: ForgetNudge[];
   // 다 챙긴 날 (YYYY-MM-DD, 최근 것만) — 다 챙김 배너의 "N일째" (C7)
   packedDays: string[];
   // 그날만 쉰다고 한 날 (오늘만 건너뛰기·공휴일에 쉬어요) — 날짜별 계획은 지나면 지워져서 연속 기록이 따로 기억한다
@@ -278,6 +281,7 @@ interface AppActions {
 
   // 자주 까먹는 항목
   recordForgotten: (labels: string[]) => void;
+  recordForgetNudge: (label: string) => void;
 
   // AI 연결
   setAiEnabled: (enabled: boolean) => void;
@@ -472,6 +476,7 @@ const defaultState: AppState = {
   todayFeedback: null,
 
   forgottenHistory: [],
+  forgetNudges: [],
   packedDays: [],
   restDays: [],
   trips: [],
@@ -1225,6 +1230,14 @@ export const useAppStore = create<AppStore>()(
           };
         }),
 
+      // 반복 놓침을 짚었다 — 오늘 것이 이미 있으면 그대로 (하루 한 가지)
+      recordForgetNudge: (label) =>
+        set((state) => {
+          const today = getTodayString();
+          if (state.forgetNudges.some((n) => n.date === today)) return {};
+          return { forgetNudges: withForgetNudge(state.forgetNudges, label, today) };
+        }),
+
       // AI 연결 — 동의 없이 켜지지 않게, 켜는 경로는 setAiConsent 이후에만 쓴다.
       setAiEnabled: (enabled) => set((state) => ({ ai: { ...state.ai, enabled } })),
 
@@ -1407,6 +1420,7 @@ export const useAppStore = create<AppStore>()(
         userSettings: state.userSettings,
         feedbackHistory: state.feedbackHistory,
         forgottenHistory: state.forgottenHistory,
+        forgetNudges: state.forgetNudges,
         packedDays: state.packedDays,
         restDays: state.restDays,
         // 여행 짐 — 이름·날짜·목적지와 짐 이름만
