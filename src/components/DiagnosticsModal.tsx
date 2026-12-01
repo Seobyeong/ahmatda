@@ -4,7 +4,7 @@
 // 누를 때마다 확인을 받는다 (잘못 들어온 사용자가 "놓침" 기록을 오염시키지 않게).
 
 import { getHomeWifi } from '@/services/wifi/homeWifi';
-import React, { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import notifee from '@notifee/react-native';
 import * as Location from 'expo-location';
@@ -250,7 +250,7 @@ export function DiagnosticsModal({ visible, onClose }: Props) {
   );
 }
 
-const useStyles = makeStyles(({ Colors, Role, Shadow }) => ({
+const useStyles = makeStyles(({ Colors }) => ({
   container: { flex: 1, backgroundColor: Colors.bgDefault, paddingTop: 48 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, marginBottom: 12 },
   title: { fontSize: FontSize.heading, fontWeight: '700', color: Colors.slate800 },

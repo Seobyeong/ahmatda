@@ -1,4 +1,3 @@
-import React from 'react';
 import { Linking, Modal, Pressable, Text, View } from 'react-native';
 import { ExternalLink, X } from 'lucide-react-native';
 import { FontSize, Radius, Space, makeStyles, useTheme } from '../constants/theme';

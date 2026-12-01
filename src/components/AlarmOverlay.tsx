@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Modal, Pressable, Text, View } from 'react-native';
 import { CloudSun } from 'lucide-react-native';
 import { Mascot } from './Mascot';

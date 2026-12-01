@@ -685,9 +685,6 @@ export async function handleNotificationEvent(
       if (detail.notification?.id) {
         await notifee.cancelDisplayedNotification(detail.notification.id);
       }
-
-      // TODO: 서버 전송이 필요하면 여기서 axios 호출
-      // await axios.post('/api/v1/weather/feedback', { val: actionId });
     }
     // [{물건} 챙김] — 알림에 실린 이름과 날짜로 (leave.ts)
     if (actionId === CHECK_ITEM_ACTION_ID) {

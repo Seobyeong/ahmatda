@@ -156,7 +156,7 @@ export const ChecklistItem = React.memo(function ChecklistItem({ item, onToggle,
   );
 });
 
-const useStyles = makeStyles(({ Colors, Role, Shadow }) => ({
+const useStyles = makeStyles(({ Colors, Role }) => ({
   wrapper: {
     flexDirection: 'row',
     alignItems: 'center',

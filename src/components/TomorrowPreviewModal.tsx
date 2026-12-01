@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { X } from 'lucide-react-native';
 import { FontSize, Radius, makeStyles, useTheme } from '../constants/theme';
@@ -204,7 +204,7 @@ export function TomorrowPreviewModal({ visible, onClose }: TomorrowPreviewModalP
   );
 }
 
-const useStyles = makeStyles(({ Colors, Role, Shadow }) => ({
+const useStyles = makeStyles(({ Colors }) => ({
   backdrop: {
     flex: 1,
     justifyContent: 'flex-end',

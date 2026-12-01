@@ -3,7 +3,7 @@
 // 표시 예산: 출발 감시 창(출발 30분 전 ~) 안에서만 크게, 자동으로 새로 고친다. 창 밖에서는
 // 한 줄 + [도착 보기]로 눌렀을 때만 조회한다 — 서울 버스 API 한도(개발계정 1,000건/일)를 모두가 나눠 쓴다.
 // 판단은 services/transit/transit.ts의 adviseLeave가 하고, 여기서는 문구만 정한다.
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { Bus, RefreshCw } from 'lucide-react-native';

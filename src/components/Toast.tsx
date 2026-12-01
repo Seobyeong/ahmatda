@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Animated, Pressable, Text, View } from 'react-native';
 import { Check, CircleAlert, CircleX, Info } from 'lucide-react-native';
 import { FontSize, Radius, makeStyles, useTheme } from '../constants/theme';
@@ -80,7 +80,7 @@ export function Toast({ message, action, tone = 'success', onDone, bottomOffset 
   );
 }
 
-const useStyles = makeStyles(({ Colors, Role, Shadow }) => ({
+const useStyles = makeStyles(({ Colors }) => ({
   container: {
     position: 'absolute',
     left: 20,

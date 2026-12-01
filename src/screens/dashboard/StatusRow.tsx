@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Pressable, Text, View } from 'react-native';
 import { X } from 'lucide-react-native';
 import { FontSize, Radius, Space, makeStyles, useTheme } from '../../constants/theme';

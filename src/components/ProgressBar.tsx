@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Animated, View } from 'react-native';
 import { makeStyles, useTheme } from '../constants/theme';
 
@@ -41,7 +41,7 @@ export function ProgressBar({ checked, total }: ProgressBarProps) {
   );
 }
 
-const useStyles = makeStyles(({ Colors, Role, Shadow }) => ({
+const useStyles = makeStyles(({ Role }) => ({
   track: {
     height: 6,
     backgroundColor: Role.surfaceSoft,

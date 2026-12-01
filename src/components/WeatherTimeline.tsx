@@ -1,4 +1,3 @@
-import React from 'react';
 import { Text, View } from 'react-native';
 import { Cloud, CloudDrizzle, CloudSnow, CloudRain, Droplets, Flame, Sun } from 'lucide-react-native';
 import { Circle, Path, Svg } from 'react-native-svg';
@@ -130,7 +129,7 @@ export function WeatherTimeline({ slots, currentSlot }: WeatherTimelineProps) {
   );
 }
 
-const useStyles = makeStyles(({ Colors, Role, Shadow }) => ({
+const useStyles = makeStyles(({ Colors, Shadow }) => ({
   // 날씨 영역 안에 들어가는 부분이라 자기 카드를 갖지 않는다.
   container: {},
   header: {

@@ -1,4 +1,3 @@
-import React from 'react';
 import { BookOpen, Briefcase, Dumbbell, Heart, Map as MapIcon } from 'lucide-react-native';
 import type { PurposeId } from '../types';
 

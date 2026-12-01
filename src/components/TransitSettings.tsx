@@ -1,7 +1,7 @@
 // 버스 정류장 등록 (설정 > 버스) — docs/경로-기억-설계.md 10장
 // 흐름: 집 근처 정류장 고르기 → 타는 노선 고르기(여러 개) → 도보 시간 확인. 앱이 먼저 제안하고
 // 사용자는 확인·수정만 한다(제품 원칙 2). 저장하는 건 정류장·노선 id와 도보 시간 숫자뿐이다.
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View, type StyleProp, type TextStyle } from 'react-native';
 import * as Location from 'expo-location';
 import { Check } from 'lucide-react-native';

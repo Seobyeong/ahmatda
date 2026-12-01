@@ -1,4 +1,3 @@
-import React from 'react';
 import { Image } from 'react-native';
 
 // 아맞다 캐릭터 — 안테나 달린 하얀 친구, 보라 크로스백 (2026-12-01, 그린 그림으로 교체).

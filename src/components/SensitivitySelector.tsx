@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Animated, Pressable, Text, View } from 'react-native';
 import { FontSize, Radius, makeStyles } from '../constants/theme';
 import { SENSITIVITY_LABELS } from '../constants/feedback';
@@ -67,7 +67,7 @@ export function SensitivitySelector({ value, onChange }: SensitivitySelectorProp
   );
 }
 
-const useStyles = makeStyles(({ Colors, Role, Shadow }) => ({
+const useStyles = makeStyles(({ Colors }) => ({
   sensitivityRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',

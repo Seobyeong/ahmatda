@@ -1,4 +1,3 @@
-import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { CircleCheck } from 'lucide-react-native';
 import { FontSize, Radius, makeStyles, useTheme } from '../constants/theme';
@@ -41,7 +40,7 @@ export function ChoiceList<T extends string>({ choices, value, onChange }: Choic
   );
 }
 
-const useStyles = makeStyles(({ Colors, Role, Shadow }) => ({
+const useStyles = makeStyles(({ Colors }) => ({
   list: {
     gap: 8,
   },

@@ -195,8 +195,6 @@ export function withAccent(scheme: Scheme, accent: AccentId): Palette {
   return { ...Palettes[scheme], ...tones };
 }
 
-// 캐릭터·로고처럼 화면 밝기와 상관없이 같은 색이어야 하는 그림용
-export const BrandColors = light;
 
 
 // 목적별 색상 맵

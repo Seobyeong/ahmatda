@@ -1,4 +1,3 @@
-import React from 'react';
 import { Text, View } from 'react-native';
 import { Sparkles } from 'lucide-react-native';
 import { FontSize, Radius, makeStyles, useTheme } from '../constants/theme';
@@ -47,7 +46,7 @@ export function AiSuggestionCard({ suggestions, onAccept, onReject }: AiSuggesti
   );
 }
 
-const useStyles = makeStyles(({ Colors, Role, Shadow }) => ({
+const useStyles = makeStyles(({ Colors }) => ({
   card: {
     // 체크리스트 카드와 겨루지 않게 옅은 면으로 둔다.
     backgroundColor: Colors.slate100,

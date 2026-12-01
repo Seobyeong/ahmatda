@@ -1,6 +1,5 @@
 // 메모 마크다운 그리기 — 해석은 utils/markdown.ts, 여기는 모양만.
 // 체크박스는 누르면 onToggle(원문 줄 번호)로 알린다. 링크는 http(s)만 열린다(해석 단계에서 걸러짐).
-import React from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
 import { Check } from 'lucide-react-native';
 import { FontSize, Radius, Space, makeStyles, useTheme } from '../constants/theme';

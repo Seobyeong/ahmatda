@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { CalendarPlus, ChevronRight, Luggage, MapPin, Moon, Settings } from 'lucide-react-native';
 import { useIsFocused } from '@react-navigation/native';

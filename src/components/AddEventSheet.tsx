@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   KeyboardAvoidingView, Linking, Modal, Pressable, ScrollView, Switch, Text, TextInput, View,
 } from 'react-native';

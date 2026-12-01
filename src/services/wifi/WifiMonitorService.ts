@@ -1,5 +1,4 @@
 import NetInfo, { NetInfoState } from '@react-native-community/netinfo';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DepartureService } from '@/services/departure/DepartureService';
 import { SignalLog } from '@/services/departure/signalLog';
 import { currentWindow } from '@/utils/schedule';

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Text, View } from 'react-native';
 import { Mascot } from './Mascot';
-import { FontSize, Radius, makeStyles } from '../constants/theme';
+import { FontSize, makeStyles } from '../constants/theme';
 import { Button } from './ui';
 
 interface ErrorBoundaryProps {
@@ -56,7 +56,7 @@ function ErrorFallback({ onReset }: { onReset: () => void }) {
   );
 }
 
-const useStyles = makeStyles(({ Colors, Role, Shadow }) => ({
+const useStyles = makeStyles(({ Colors }) => ({
   container: {
     flex: 1,
     alignItems: 'center',

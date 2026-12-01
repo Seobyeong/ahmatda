@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 import { FontSize, Radius, makeStyles, useTheme } from '../constants/theme';
 
@@ -95,7 +95,7 @@ export function TimeInput({ value, onChange, autoFocus, compact }: TimeInputProp
   );
 }
 
-const useStyles = makeStyles(({ Colors, Role, Shadow }) => ({
+const useStyles = makeStyles(({ Colors }) => ({
   row: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { FontSize, Radius, Space, makeStyles, useTheme } from '../constants/theme';
 import { ChoiceList } from './ChoiceList';

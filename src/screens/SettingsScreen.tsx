@@ -919,7 +919,7 @@ export function SettingsScreen() {
   );
 }
 
-const useStyles = makeStyles(({ Colors, Role, Shadow }) => ({
+const useStyles = makeStyles(({ Colors, Role }) => ({
   screen: {
     flex: 1,
     backgroundColor: Role.bg,

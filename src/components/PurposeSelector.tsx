@@ -155,7 +155,7 @@ export function PurposeSelector({
   );
 }
 
-const useStyles = makeStyles(({ Colors, Role, Shadow }) => ({
+const useStyles = makeStyles(({ Colors, Role }) => ({
   banner: {
     flexDirection: 'row',
     alignItems: 'center',

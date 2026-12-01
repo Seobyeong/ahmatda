@@ -559,7 +559,7 @@ export function OnboardingScreen(_props: OnboardingScreenProps) {
   );
 }
 
-const useStyles = makeStyles(({ Colors, Role, Shadow }) => ({
+const useStyles = makeStyles(({ Colors }) => ({
   container: {
     flex: 1,
     backgroundColor: Colors.bgDefault,
