@@ -40,3 +40,18 @@ describe('setEntitlements', () => {
     expect(activeEntitlements(state)).toEqual(['plus', 'character_mom']);
   });
 });
+
+describe('약관 동의', () => {
+  it('동의하면 현재 버전·위치 동의가 남고, 위치만 철회·재동의할 수 있다', () => {
+    const { needsConsent } = require('../legal/consent');
+    expect(needsConsent(useAppStore.getState().legalConsent)).toBe(true);
+    useAppStore.getState().acceptLegal();
+    const c = useAppStore.getState().legalConsent!;
+    expect(needsConsent(c)).toBe(false);
+    expect(c).toMatchObject({ age14: true, location: true });
+
+    useAppStore.getState().setLocationConsent(false);
+    expect(useAppStore.getState().legalConsent).toMatchObject({ location: false, version: c.version });
+    expect(needsConsent(useAppStore.getState().legalConsent)).toBe(false);
+  });
+});

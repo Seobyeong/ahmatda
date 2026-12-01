@@ -1,4 +1,5 @@
 import * as Location from 'expo-location';
+import { isLocationConsented } from '@/legal/consent';
 
 export interface Coords {
   lat: number;
@@ -14,6 +15,8 @@ const STALE_THRESHOLD_MS = 10 * 60 * 1000; // 10분
 // 권한이 없거나 좌표 조회에 실패하면 null — 호출부가 폴백 좌표(서울)를 사용해야 한다.
 export async function getCurrentCoords(): Promise<Coords | null> {
   try {
+    // 위치기반서비스 동의를 철회했으면 위치를 쓰지 않는다 — 호출부는 권한이 없을 때처럼 폴백한다
+    if (!(await isLocationConsented())) return null;
     const permission = await Location.getForegroundPermissionsAsync();
     if (!permission.granted) return null;
 

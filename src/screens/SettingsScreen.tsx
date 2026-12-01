@@ -22,6 +22,8 @@ import { getEffectiveDelta } from '../utils/temperature';
 import { getTodayString } from '../utils/time';
 import { isOneOff } from '../utils/routines';
 import { useAppStore } from '../store';
+import { LegalSettings } from '../components/LegalSettings';
+import { isLocationConsented } from '../legal/consent';
 import { BATTERY_ITEM_LABELS, DEFAULT_BATTERY_ITEM } from '../utils/battery';
 import { CalendarService } from '../services/calendar/CalendarService';
 import { WifiMonitorService } from '../services/wifi/WifiMonitorService';
@@ -233,6 +235,11 @@ export function SettingsScreen() {
   const [wifiRegisterStatus, setWifiRegisterStatus] = useState<'idle' | 'success' | 'error'>('idle');
   // 집 위치·위치 '항상 허용' — 외출 판정의 위치 신호 (docs/외출-감지-재설계.md 3장)
   const [hasHome, setHasHome] = useState(false);
+  // 위치 동의를 철회하면 집 좌표가 지워진다 — 같은 화면의 "등록됨" 표시도 내린다
+  const locationConsented = useAppStore((s) => s.legalConsent?.location !== false);
+  useEffect(() => {
+    if (!locationConsented) setHasHome(false);
+  }, [locationConsented]);
   const [homeRegisterStatus, setHomeRegisterStatus] = useState<'idle' | 'busy' | 'active' | 'saved' | 'error'>('idle');
   const [bgLocation, setBgLocation] = useState<'granted' | 'denied' | 'undetermined'>('undetermined');
   const [motionGranted, setMotionGranted] = useState(false);
@@ -353,6 +360,10 @@ export function SettingsScreen() {
   };
 
   const handleRegisterHome = async () => {
+    if (!(await isLocationConsented())) {
+      showToast('위치 이용 동의를 철회한 상태예요. 설정 > 고급 > 약관 및 정책에서 다시 동의해 주세요.', null, 'warning');
+      return;
+    }
     setHomeRegisterStatus('busy');
     const result = await HomeGeofence.registerCurrentLocationAsHome();
     if (result) setHasHome(true);
@@ -405,7 +416,7 @@ export function SettingsScreen() {
       case 'transit': return transitRoute ? `${transitRoute.stop.name} · ${transitRoute.lines.map((l) => l.name).join(', ')}` : '정류장 미등록';
       case 'display': return '앱 색상';
       case 'connect': return `캘린더 ${calendarConnected ? '연결됨' : '권한 없음'} · 길찾기 앱 · 분실물`;
-      case 'advanced': return `AI 일정 해석 ${aiHasKey ? (ai.enabled ? '켜짐' : '꺼짐') : '키 없음'} · 진단 화면`;
+      case 'advanced': return `약관 및 정책 · AI 일정 해석 ${aiHasKey ? (ai.enabled ? '켜짐' : '꺼짐') : '키 없음'} · 진단 화면`;
     }
   };
 
@@ -883,7 +894,9 @@ export function SettingsScreen() {
         </>) : null}
 
         {show('advanced') ? (<>
-        <Text style={[styles.sectionTitle, styles.sectionTitleFirst]}>AI 일정 해석 (선택)</Text>
+        <LegalSettings titleStyle={[styles.sectionTitle, styles.sectionTitleFirst]} />
+
+        <Text style={styles.sectionTitle}>AI 일정 해석 (선택)</Text>
         <Text style={styles.weatherDescription}>
           키워드로 알 수 없는 일정(예: 부산 출장)을 Claude가 해석해 준비물을 제안해요. 본인의
           Anthropic API 키가 필요해요.

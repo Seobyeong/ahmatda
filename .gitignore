@@ -67,8 +67,8 @@ docs/
 AGENTS.md
 CLAUDE.md
 R.I.D Process.png
-legal/
-scripts/
+/legal/
+/scripts/
 LICENSE
 *.jpg
 *.zip

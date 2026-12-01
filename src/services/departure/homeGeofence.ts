@@ -15,6 +15,7 @@ import { Alert, Linking } from 'react-native';
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import { SignalLog } from './signalLog';
+import { isLocationConsented } from '@/legal/consent';
 import { markOutingToday } from '@/services/nightly/outingLog';
 import { peekOnHomeWifiForGps } from '@/services/wifi/homeWifi';
 
@@ -40,7 +41,7 @@ export const BACKGROUND_LOCATION_DISCLOSURE = {
     "다음 화면에서 '항상 허용'을 골라주세요. 허용하지 않아도 걷기와 Wi-Fi로 외출을 확인해요.",
 } as const;
 
-const HOME_COORDS_KEY = 'home_coords';
+export const HOME_COORDS_KEY = 'home_coords';
 const REGISTERED_KEY  = 'home_geofence_registered'; // { lat, lon, at } — 어떤 좌표로 언제 걸었는지
 
 // 지오펜스를 걸면 OS가 지금 상태(안/밖)를 곧바로 한 번 알려준다 — Expo Android 구현이
@@ -133,6 +134,7 @@ export const HomeGeofence = {
   // 반환: 저장 실패면 null, 저장했으면 지오펜스가 실제로 걸렸는지(active — '항상 허용'이 있어야 함).
   async registerCurrentLocationAsHome(): Promise<{ coords: HomeCoords; active: boolean } | null> {
     try {
+      if (!(await isLocationConsented())) return null;
       const fg = await Location.getForegroundPermissionsAsync();
       if (!fg.granted) return null;
       const position = await Promise.race([
@@ -141,6 +143,8 @@ export const HomeGeofence = {
       ]);
       if (!position) return null;
       const coords = { lat: position.coords.latitude, lon: position.coords.longitude };
+      // GPS를 기다리는 사이 동의를 철회했을 수 있다 — 지운 뒤에 다시 쓰지 않게
+      if (!(await isLocationConsented())) return null;
       await AsyncStorage.setItem(HOME_COORDS_KEY, JSON.stringify(coords));
       return { coords, active: await HomeGeofence.sync() };
     } catch {
@@ -187,7 +191,7 @@ export const HomeGeofence = {
       const coords = await HomeGeofence.getHomeCoords();
       const started = await Location.hasStartedGeofencingAsync(HOME_GEOFENCE_TASK);
 
-      if (!coords || !(await hasBothPermissions())) {
+      if (!coords || !(await hasBothPermissions()) || !(await isLocationConsented())) {
         if (started) await Location.stopGeofencingAsync(HOME_GEOFENCE_TASK);
         await AsyncStorage.removeItem(REGISTERED_KEY);
         return false;

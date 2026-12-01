@@ -19,6 +19,7 @@ import { NotificationService } from '@/services/notification/NotificationService
 import { observeHomeWifi } from '@/services/wifi/homeWifi';
 import { isAwayPlaceAlertOn } from '@/constants/preferences';
 import { getTodayString } from '@/utils/time';
+import { isLocationConsented } from '@/legal/consent';
 import { DAILY_LIMIT, PAIR_WINDOW_MS, distanceMeters, hasLeftPlace, pickCarryItems, stayingSince } from './awayPlace';
 import { HOME_RADIUS_M, HomeGeofence } from './homeGeofence';
 import { markOutingToday } from '@/services/nightly/outingLog';
@@ -116,6 +117,7 @@ async function canRun(): Promise<boolean> {
   await whenHydrated();
   const { userSettings } = useAppStore.getState();
   if (!userSettings.onboarded || !isAwayPlaceAlertOn(userSettings)) return false;
+  if (!(await isLocationConsented())) return false;
   if (!isMotionSupported() || !(await hasMotionPermission())) return false;
   try {
     const [fg, bg] = await Promise.all([

@@ -9,6 +9,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import { SignalLog } from '../departure/signalLog';
+import { isLocationConsented } from '@/legal/consent';
 import { currentWindow } from '@/utils/schedule';
 import { HomeGeofence } from '../departure/homeGeofence';
 import { MIN_STOP_DISTANCE_M, STOP_RADIUS_M, walkSampleFrom } from './walkMeasure';
@@ -88,7 +89,7 @@ export const StopGeofence = {
     try {
       const started = await Location.hasStartedGeofencingAsync(STOP_GEOFENCE_TASK);
       const home = await HomeGeofence.getHomeCoords();
-      const usable = !!stop && (await hasBothPermissions())
+      const usable = !!stop && (await hasBothPermissions()) && (await isLocationConsented())
         // 집이 등록돼 있으면 너무 가까운 정류장은 재지 않는다 (집 안에서 진입이 잡힘)
         && (!home || distanceM(home, stop) >= MIN_STOP_DISTANCE_M);
 

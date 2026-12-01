@@ -7,6 +7,8 @@ import { OnboardingScreen } from '@/screens/OnboardingScreen';
 import { DashboardScreen } from '@/screens/DashboardScreen';
 import { SettingsScreen } from '@/screens/SettingsScreen';
 import { LoadingSkeleton } from '@/components/LoadingSkeleton';
+import { ConsentScreen } from '@/screens/ConsentScreen';
+import { needsConsent } from '@/legal/consent';
 
 export type SettingsSection = 'time' | 'checklist' | 'weather' | 'departure' | 'transit' | 'display' | 'connect' | 'advanced';
 
@@ -40,10 +42,16 @@ export default function AppNavigator() {
   const { Colors } = useTheme();
   const hydrated = useStoreHydrated();
   const onboarded = useAppStore(state => state.userSettings.onboarded);
+  const consentNeeded = useAppStore(state => needsConsent(state.legalConsent));
 
   if (!hydrated) {
     // 빈 바탕 대신 대시보드 모양의 실루엣을 보여 준다 (복원은 보통 순식간이지만 기기가 느리면 길어진다)
     return <LoadingSkeleton />;
+  }
+
+  // 약관 동의가 먼저 — 처음 시작할 때와, 다시 동의받아야 하는 약관 버전이 나왔을 때 (legal/consent.ts)
+  if (consentNeeded) {
+    return <ConsentScreen />;
   }
 
   return (

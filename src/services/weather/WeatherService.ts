@@ -6,6 +6,7 @@ import { latLonToGrid } from '@/utils/kmaGrid';
 import { formatLocalDate, isSnowPty, pickForecastDate, summarizeDayOutlook, type DayOutlook } from './forecastDate';
 import { getSidoFromCoords } from '@/utils/sido';
 import { AirQualityService } from '@/services/airQuality/AirQualityService';
+import { LOCATION_USES, LocationUseLog } from '@/services/legal/locationUseLog';
 
 const KMA_API_KEY = process.env.EXPO_PUBLIC_KMA_API_KEY ?? '';
 const KMA_BASE_URL = 'https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0';
@@ -92,6 +93,8 @@ export const WeatherService = {
     try {
       const { nx, ny } = latLonToGrid(lat, lon);
       const { base_date, base_time } = getUltraSrtNcstBaseTime(new Date());
+      // 위치정보 이용·제공사실 확인자료 — 격자번호를 기상청에 보낸다 (요청을 낼 때 남긴다)
+      LocationUseLog.record(LOCATION_USES.weather);
 
       const [response, dustLevel] = await Promise.all([
         axios.get(`${KMA_BASE_URL}/getUltraSrtNcst`, {
@@ -253,6 +256,7 @@ export const WeatherService = {
   async _fetchVilageFcst(lat: number, lon: number): Promise<KmaItem[]> {
     const { nx, ny } = latLonToGrid(lat, lon);
     const { base_date, base_time } = getVilageFcstBaseTime(new Date());
+    LocationUseLog.record(LOCATION_USES.weather);
 
     const response = await axios.get(`${KMA_BASE_URL}/getVilageFcst`, {
       params: {

@@ -8,6 +8,7 @@
 // 같은 정류장이면 MIN_REFRESH_MS 안의 다시 부르기를 캐시로 돌려준다(카드·위젯이 동시에 불러도 1건).
 
 import axios from 'axios';
+import { LOCATION_USES, LocationUseLog } from '@/services/legal/locationUseLog';
 import {
   parseGyeonggiArrivals,
   parseSeoulArrivals,
@@ -150,6 +151,8 @@ export const TransitService = {
   async findNearbyStops(lat: number, lon: number): Promise<NearbyStop[]> {
     const qLat = Math.round(lat * 1000) / 1000;
     const qLon = Math.round(lon * 1000) / 1000;
+    // 위치정보 이용·제공사실 확인자료 — 요청을 낼 때 남긴다 (응답이 실패해도 보낸 것은 보낸 것)
+    LocationUseLog.record(LOCATION_USES.busStops);
     const results = await Promise.allSettled([seoulNearby(qLat, qLon), gyeonggiNearby(qLat, qLon)]);
     const ok = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
     if (ok.length === 0) {

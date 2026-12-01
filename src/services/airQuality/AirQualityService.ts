@@ -1,5 +1,6 @@
 import axios from 'axios';
 import type { CurrentWeather } from '@/types';
+import { LOCATION_USES, LocationUseLog } from '@/services/legal/locationUseLog';
 
 // 한국환경공단 에어코리아는 기상청과 별개 기관 API라 서비스키를 따로 신청해야 할 수 있다.
 // data.go.kr 계정 하나로 여러 API를 신청하면 보통 같은 디코딩 키를 재사용하므로,
@@ -45,6 +46,8 @@ export const AirQualityService = {
     if (!AIRKOREA_API_KEY) return '보통';
 
     try {
+      // 위치정보 이용·제공사실 확인자료 — 시도 이름을 보낸다 (요청을 낼 때 남긴다)
+      LocationUseLog.record(LOCATION_USES.air);
       const response = await axios.get(`${AIRKOREA_BASE_URL}/getCtprvnRltmMesureDnsty`, {
         params: {
           serviceKey: AIRKOREA_API_KEY,

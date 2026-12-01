@@ -21,6 +21,7 @@ import { countRecentForgotten, getForgottenBadge } from '../utils/forgotten';
 import { withForgetNudge, type ForgetNudge } from '../utils/forgetNudge';
 import { BATTERY_ITEM_LABELS, DEFAULT_BATTERY_ITEM, batteryBadge, nextBatteryLow, type BatteryItemLabel, type BatteryLow } from '../utils/battery';
 import { BILLING_TEST, canUse, effectiveVoiceId, type Feature } from '../services/billing/entitlements';
+import { LEGAL_VERSION, type LegalConsent } from '../legal/consent';
 import { pruneHintCache, recordCall, type AiSuggestion } from '../services/ai/hints';
 import type { PersonalizePlan } from '../services/personalize/importPlan';
 import type {
@@ -74,6 +75,8 @@ interface AppState {
   forgottenHistory: ForgottenRecord[];
   // 반복 놓침을 알림에서 짚은 날과 물건 — 같은 물건 7일에 한 번, 하루 한 가지 (utils/forgetNudge.ts)
   forgetNudges: ForgetNudge[];
+  // 약관 동의 (legal/consent.ts) — 없거나 옛 버전이면 동의 화면이 먼저 뜬다
+  legalConsent: LegalConsent | null;
   // 오늘 나갈 때 배터리가 낮았다 — 체크리스트에 보조배터리 (utils/battery.ts). 그날만 쓴다.
   batteryLow: BatteryLow | null;
   // 다 챙긴 날 (YYYY-MM-DD, 최근 것만) — 다 챙김 배너의 "N일째" (C7)
@@ -322,6 +325,9 @@ interface AppActions {
   ensureOnboardedDate: () => void;
   setWeatherItemEnabled: (label: string, enabled: boolean) => void;
   setBatteryItemLabel: (label: BatteryItemLabel) => void;
+  acceptLegal: () => void;
+  // 위치기반서비스 동의 철회·재동의 — 철회하면 위치 기록 정리는 services/legal/locationConsent.ts가 한다
+  setLocationConsent: (on: boolean) => void;
   applyBatteryLevel: (level: number) => void;
   setPurposeItemEnabled: (purposeId: PurposeId, label: string, enabled: boolean) => void;
   addCustomKeyword: (purposeId: PurposeId, keyword: string) => void;
@@ -532,6 +538,7 @@ const defaultState: AppState = {
   forgottenHistory: [],
   forgetNudges: [],
   batteryLow: null,
+  legalConsent: null,
   packedDays: [],
   restDays: [],
   trips: [],
@@ -1227,6 +1234,13 @@ export const useAppStore = create<AppStore>()(
         get().buildChecklist();
       },
 
+      acceptLegal: () => {
+        const now = Date.now();
+        set({ legalConsent: { version: LEGAL_VERSION, at: now, age14: true, location: true, locationAt: now } });
+      },
+      setLocationConsent: (on) =>
+        set((state) => (state.legalConsent ? { legalConsent: { ...state.legalConsent, location: on, locationAt: Date.now() } } : {})),
+
       // 배터리를 쟀다 (services/battery/BatteryService.ts) — 바뀌었을 때만 다시 조립한다
       applyBatteryLevel: (level) => {
         const state = get();
@@ -1534,6 +1548,7 @@ export const useAppStore = create<AppStore>()(
         forgottenHistory: state.forgottenHistory,
         forgetNudges: state.forgetNudges,
         batteryLow: state.batteryLow,
+        legalConsent: state.legalConsent,
         // 권한 — id 목록과 확인 시각만 (구매 영수증은 저장하지 않는다)
         entitlements: state.entitlements,
         packedDays: state.packedDays,

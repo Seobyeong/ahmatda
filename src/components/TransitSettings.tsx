@@ -9,6 +9,7 @@ import { FontSize, Radius, Space, makeStyles, useTheme } from '../constants/them
 import { useAppStore } from '../store';
 import { Button } from './ui';
 import { HomeGeofence } from '../services/departure/homeGeofence';
+import { isLocationConsented } from '../legal/consent';
 import { TransitKeyError, TransitService, type NearbyStop } from '../services/transit/TransitService';
 import { estimateWalkSec, formatDuration, typicalWalkSec, worstWalkSec, type TransitLine } from '../services/transit/transit';
 import { myWalkSpeed } from '../services/walk/PlaceWalkService';
@@ -32,7 +33,8 @@ function errorMessage(e: unknown): string {
   return '버스 정보를 가져오지 못했어요. 인터넷 연결을 확인하고 다시 시도해주세요.';
 }
 
-async function searchOrigin(): Promise<{ lat: number; lon: number; fromHome: boolean } | null> {
+async function searchOrigin(): Promise<{ lat: number; lon: number; fromHome: boolean } | 'noConsent' | null> {
+  if (!(await isLocationConsented())) return 'noConsent';
   const home = await HomeGeofence.getHomeCoords();
   if (home) return { ...home, fromHome: true };
   const perm = await Location.requestForegroundPermissionsAsync();
@@ -68,6 +70,11 @@ export function TransitSettings({ titleStyle }: { titleStyle: StyleProp<TextStyl
     setStep({ kind: 'loading', message: '근처 정류장을 찾는 중…' });
     try {
       const origin = await searchOrigin();
+      if (origin === 'noConsent') {
+        setError('위치 이용 동의를 철회한 상태예요. 설정 > 고급 > 약관 및 정책에서 다시 동의해 주세요.');
+        setStep({ kind: 'idle' });
+        return;
+      }
       if (!origin) {
         setError('위치 권한이 있어야 근처 정류장을 찾을 수 있어요.');
         setStep({ kind: 'idle' });

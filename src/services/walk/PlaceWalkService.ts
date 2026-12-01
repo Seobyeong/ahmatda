@@ -15,9 +15,10 @@ import {
   STANDARD_SPEED_MPS, distanceM, leaveTime, personalSpeed, walkMinutes, type Point,
 } from '@/utils/walkSpeed';
 import type { TransitRoute } from '@/services/transit/transit';
+import { isLocationConsented } from '@/legal/consent';
 import { STOP_RADIUS_M } from '@/services/transit/walkMeasure';
 
-const CACHE_KEY = 'place_geocode_v1';
+export const PLACE_GEOCODE_KEY = 'place_geocode_v1';
 const CACHE_MAX = 50;
 const FOUND_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 const MISS_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -32,10 +33,15 @@ let cache: Record<string, CacheEntry> | null = null;
 // 한 번에 하나만 묻는다 (Expo 문서: 한꺼번에 많이 부르면 오류)
 let inflight: Promise<unknown> = Promise.resolve();
 
+// 위치 동의 철회 때 (services/legal/locationConsent.ts) — 저장된 것은 그쪽이 지운다
+export function forgetPlaceCache(): void {
+  cache = null;
+}
+
 async function loadCache(): Promise<Record<string, CacheEntry>> {
   if (cache) return cache;
   try {
-    cache = JSON.parse((await AsyncStorage.getItem(CACHE_KEY)) ?? '{}') as Record<string, CacheEntry>;
+    cache = JSON.parse((await AsyncStorage.getItem(PLACE_GEOCODE_KEY)) ?? '{}') as Record<string, CacheEntry>;
   } catch {
     cache = {};
   }
@@ -47,7 +53,7 @@ async function saveCache(): Promise<void> {
   if (!cache) return;
   const stale = Object.entries(cache).sort((a, b) => b[1].at - a[1].at).slice(CACHE_MAX);
   for (const [key] of stale) delete cache[key];
-  await AsyncStorage.setItem(CACHE_KEY, JSON.stringify(cache)).catch(() => {});
+  await AsyncStorage.setItem(PLACE_GEOCODE_KEY, JSON.stringify(cache)).catch(() => {});
 }
 
 async function geocodePlace(text: string): Promise<Point | null> {
@@ -66,6 +72,8 @@ async function geocodePlace(text: string): Promise<Point | null> {
     if (results === null) return null;
     const first = results[0];
     const point = first ? { lat: first.latitude, lon: first.longitude } : null;
+    // 기다리는 사이 위치 동의를 철회했으면 기억하지 않는다 (철회 때 지운 것을 다시 쓰지 않게)
+    if (!(await isLocationConsented())) return point;
     store[key] = { at: Date.now(), point };
     await saveCache();
     return point;
@@ -93,6 +101,7 @@ export interface PlaceWalk {
 export async function estimatePlaceWalk(
   place: string, eventTime: string, route: TransitRoute | null
 ): Promise<PlaceWalk | null> {
+  if (!(await isLocationConsented())) return null;
   const dest = await geocodePlace(place);
   if (!dest) return null;
   // 지금 있는 곳에서 — 모르면(실내에서 위치가 안 잡히면 오래 걸려서 잠깐만 기다린다) 집에서
