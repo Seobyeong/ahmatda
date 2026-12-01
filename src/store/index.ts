@@ -6,8 +6,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { PURPOSES, findMatchingEvent, purposeItemKey, type TaggedEvents } from '../constants/purposes';
 import { FEEDBACK_DELTA } from '../constants/feedback';
-import { getCurrentSlotIndex, getTodayString } from '../utils/time';
-import { baseTripLabels, mergeWeatherItems, pruneTrips, tripNights, type Trip, type TripItem } from '../utils/trip';
+import { getCurrentSlotIndex, getTodayString, toDateString } from '../utils/time';
+import { baseTripLabels, mergeWeatherItems, pruneTrips, tripNights, upcomingTrips, type Trip, type TripItem } from '../utils/trip';
 import { activeDates, activeToday, feedbackOutingDate, referenceTimeOn, weeklyPlanOn, type DatePlan, type DayPlan, type DepartureSchedule } from '../utils/schedule';
 import { EMPTY_HOLIDAY_CACHE, type HolidayCache } from '../services/holiday/HolidayService';
 import { getUmbrellaBadge } from '../services/weather/forecastDate';
@@ -19,6 +19,7 @@ import { migrateV0toV1, migrateV1toV2, seedUpdatedAt } from './migrations';
 import { ManualPurpose, isManualPurposeToday, restoredPurposeState } from './manualPurpose';
 import { countRecentForgotten, getForgottenBadge } from '../utils/forgotten';
 import { withForgetNudge, type ForgetNudge } from '../utils/forgetNudge';
+import { BILLING_TEST, canUse, effectiveVoiceId, type Feature } from '../services/billing/entitlements';
 import { pruneHintCache, recordCall, type AiSuggestion } from '../services/ai/hints';
 import type { PersonalizePlan } from '../services/personalize/importPlan';
 import type {
@@ -118,8 +119,15 @@ interface AppState {
   // 지금 울리는 알람 — 알람 창(AlarmOverlay)을 띄운다. 화면 상태라 복원하지 않는다(merge에서 비움).
   ringingAlarm: RingingAlarm | null;
 
+  // 구독·단품 권한 (services/billing/entitlements.ts) — 마지막으로 확인된 것. 백그라운드 알림과 오프라인에서
+  // 이걸 쓴다 (네트워크 없이). 인터넷이 안 될 때 "구매 없음"으로 덮지 않는다 (docs/결제-잠금-설계.md 2.1).
+  //   legacy — 잠금이 생기기 전에 이미 고른 캐릭터 (시험 사용자). 선물로 계속 열어 둔다. 스토어 권한이 덮어쓰지 않는다.
+  //   fake   — 진단 화면의 권한 흉내. 정식 빌드에서는 시작할 때 버린다.
+  entitlements: { active: string[]; verifiedAt: number | null; legacy?: string[]; fake?: boolean };
+
   // UI 상태
   statusDismissed: boolean;
+  paywall: Feature | null;             // 잠긴 것을 눌렀을 때 여는 결제 화면 — 무엇 때문에 열었는지
   toast: string | null;
   toastAction: ToastAction | null; // 토스트에 붙는 버튼 하나 (예: 삭제 되돌리기)
   toastTone: ToastTone;
@@ -155,6 +163,44 @@ export function scheduleOf(
 // 목적 감지에 넘길 형태 (constants/purposes.ts TaggedEvents)
 export function taggedPurposes(state: Pick<AppState, 'taggedEvents'>): TaggedEvents {
   return Object.fromEntries(Object.entries(state.taggedEvents ?? {}).map(([id, t]) => [id, t.purposeId]));
+}
+
+// 이 기능을 쓸 수 있나 — 잠금 판단은 전부 여기를 거친다 (services/billing/entitlements.ts)
+// 지금 가진 권한 — 스토어 권한 + 잠금 전부터 쓰던 캐릭터
+export function activeEntitlements(state: Pick<AppState, 'entitlements'>): string[] {
+  const { active, legacy } = state.entitlements;
+  return legacy?.length ? [...active, ...legacy] : active;
+}
+
+// 이 기능을 쓸 수 있나 — 잠금 판단은 전부 여기를 거친다 (services/billing/entitlements.ts)
+// 여행 수는 trips.create일 때만 센다 (말투 확인마다 여행 목록을 훑지 않게).
+// 여행 한도는 [여행 짐 싸기] 버튼에서만 본다 — 지운 여행 되돌리기는 있던 것을 돌려주는 것이라 막지 않는다.
+export function canUseFeature(
+  state: Pick<AppState, 'entitlements' | 'trips'>, feature: Feature, now: Date = new Date()
+): boolean {
+  return canUse(feature, {
+    active: activeEntitlements(state),
+    openTrips: feature === 'trips.create' ? upcomingTrips(state.trips, toDateString(now)).length : 0,
+  });
+}
+
+// 알림·화면이 실제로 쓸 말투 — 고른 캐릭터가 잠겨 있으면 기본 말투 (고른 설정은 그대로 둔다)
+export function effectiveVoice(state: Pick<AppState, 'entitlements' | 'userSettings'>): AlertVoiceId {
+  return effectiveVoiceId(state.userSettings.alertVoice, activeEntitlements(state));
+}
+
+// 복원할 때 권한 정리 — (1) 잠금이 생기기 전 데이터면 이미 고른 캐릭터를 선물로 열어 둔다
+// (2) 정식 빌드면 진단 화면에서 흉내로 넣은 권한을 버린다
+export function restoredEntitlements(
+  persisted: Partial<AppState> | undefined, fallback: AppState['entitlements']
+): AppState['entitlements'] {
+  let ent = persisted?.entitlements ?? fallback;
+  if (persisted && !persisted.entitlements) {
+    const voice = persisted.userSettings?.alertVoice;
+    if (voice && !canUse(`voice:${voice}`, { active: [] })) ent = { ...ent, legacy: [`character_${voice}`] };
+  }
+  if (ent.fake && !BILLING_TEST) ent = { active: [], verifiedAt: null, ...(ent.legacy ? { legacy: ent.legacy } : {}) };
+  return ent;
 }
 
 export interface Deletion {
@@ -301,6 +347,9 @@ interface AppActions {
   clearLeaveIntent: () => void; // 진단 화면의 테스트 기록 지우기
 
   dismissStatus: () => void;
+  setEntitlements: (active: string[], options?: { fake?: boolean }) => void;
+  openPaywall: (feature: Feature) => void;
+  closePaywall: () => void;
   showToast: (message: string, action?: ToastAction | null, tone?: ToastTone) => void;
   clearToast: () => void;
   requestScrollToChecklist: () => void;
@@ -510,7 +559,10 @@ const defaultState: AppState = {
   alarms: [],
   ringingAlarm: null,
 
+  entitlements: { active: [], verifiedAt: null },
+
   statusDismissed: false,
+  paywall: null,
   toast: null,
   toastAction: null,
   toastTone: 'success',
@@ -1344,6 +1396,17 @@ export const useAppStore = create<AppStore>()(
 
       // UI
       dismissStatus: () => set({ statusDismissed: true }),
+      setEntitlements: (active, options) =>
+        set((state) => ({
+          entitlements: {
+            active: [...active].sort(),
+            verifiedAt: Date.now(),
+            ...(state.entitlements.legacy ? { legacy: state.entitlements.legacy } : {}),
+            ...(options?.fake ? { fake: true } : {}),
+          },
+        })),
+      openPaywall: (feature) => set({ paywall: feature }),
+      closePaywall: () => set({ paywall: null }),
       showToast: (message, action, tone = 'success') => set({ toast: message, toastAction: action ?? null, toastTone: tone }),
       clearToast: () => set({ toast: null, toastAction: null }),
       requestScrollToChecklist: () => set({ scrollToChecklistRequested: true }),
@@ -1387,6 +1450,7 @@ export const useAppStore = create<AppStore>()(
           ...currentState,
           ...persisted,
           userSettings: { ...currentState.userSettings, ...persisted?.userSettings },
+          entitlements: restoredEntitlements(persisted, currentState.entitlements),
           // 울리던 알람 창은 다시 띄우지 않는다 — 아직 울리고 있으면 App.tsx가 알림을 보고 다시 띄운다.
           ringingAlarm: null,
           // 끝난 지 며칠 지난 여행 짐은 앱이 켜질 때 정리한다 (목적지까지 오래 남지 않게)
@@ -1421,6 +1485,8 @@ export const useAppStore = create<AppStore>()(
         feedbackHistory: state.feedbackHistory,
         forgottenHistory: state.forgottenHistory,
         forgetNudges: state.forgetNudges,
+        // 권한 — id 목록과 확인 시각만 (구매 영수증은 저장하지 않는다)
+        entitlements: state.entitlements,
         packedDays: state.packedDays,
         restDays: state.restDays,
         // 여행 짐 — 이름·날짜·목적지와 짐 이름만

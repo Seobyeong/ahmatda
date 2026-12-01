@@ -3,7 +3,8 @@ import { Pressable, Text, TextInput, View } from 'react-native';
 import { FontSize, Radius, Space, makeStyles, useTheme } from '../constants/theme';
 import { ChoiceList } from './ChoiceList';
 import { Button } from './ui';
-import { useAppStore, type ToastTone } from '../store';
+import { activeEntitlements, effectiveVoice, useAppStore, type ToastTone } from '../store';
+import { canUse } from '../services/billing/entitlements';
 import { NotificationService } from '../services/notification/NotificationService';
 import {
   CUSTOM_TEXT_EXAMPLE, CUSTOM_TEXT_MAX, PLACEHOLDERS, SAMPLE_VARS, VOICES, renderAlert,
@@ -13,7 +14,7 @@ import type { AlertVoiceId } from '../types';
 
 // 설정 > 알림 말투. 캐릭터를 고르거나, 빈칸을 넣은 문장 하나를 직접 쓴다.
 // 고르는 칸마다 "아 맞다" 알림이 그 말투로 어떻게 오는지 예시를 붙인다.
-const CHOICES: Choice<AlertVoiceId>[] = [
+const BASE_CHOICES: Choice<AlertVoiceId>[] = [
   ...VOICES.map((v) => ({
     value: v.id,
     label: v.label,
@@ -32,6 +33,15 @@ export function AlertVoiceSettings({ titleStyle, onMessage }: {
   const saved = useAppStore((s) => s.userSettings.customAlertText);
   const setAlertVoice = useAppStore((s) => s.setAlertVoice);
   const setCustomAlertText = useAppStore((s) => s.setCustomAlertText);
+  const openPaywall = useAppStore((s) => s.openPaywall);
+  // 잠긴 캐릭터 — 자물쇠. 고른 말투가 잠겼으면(구독이 끝남) 알림은 기본 말투로 간다.
+  const lockedKey = useAppStore((s) => {
+    const active = activeEntitlements(s);
+    return BASE_CHOICES.filter((c) => !canUse(`voice:${c.value}`, { active })).map((c) => c.value).join(',');
+  });
+  const speaking = useAppStore(effectiveVoice);
+  const locked = lockedKey ? lockedKey.split(',') : [];
+  const choices = BASE_CHOICES.map((c) => ({ ...c, locked: locked.includes(c.value) }));
 
   // 글자마다 저장하면 예약 알림을 글자마다 다시 건다 — [저장]을 눌렀을 때만 반영한다.
   const [draft, setDraft] = useState(saved || CUSTOM_TEXT_EXAMPLE);
@@ -40,6 +50,11 @@ export function AlertVoiceSettings({ titleStyle, onMessage }: {
   }, [saved]);
 
   const handleSelect = (id: AlertVoiceId) => {
+    // 잠긴 캐릭터는 고르지 않고 결제 화면 — 거기서 이 말투로 알림을 미리 받아 볼 수 있다
+    if (locked.includes(id)) {
+      openPaywall(`voice:${id}`);
+      return;
+    }
     setAlertVoice(id);
     // 직접 쓰기를 처음 고르면 예시 문장을 바로 써 둔다 — 비어 있으면 기본 말투로 오기 때문.
     if (id === 'custom' && !saved) setCustomAlertText(draft);
@@ -72,7 +87,10 @@ export function AlertVoiceSettings({ titleStyle, onMessage }: {
   return (
     <View>
       <Text style={titleStyle}>알림 말투</Text>
-      <ChoiceList choices={CHOICES} value={voice} onChange={handleSelect} />
+      <ChoiceList choices={choices} value={voice} onChange={handleSelect} />
+      {speaking !== voice ? (
+        <Text style={styles.lapsed}>이 말투는 지금 잠겨 있어서 기본 말투로 알려요. 플러스를 다시 쓰면 그대로 돌아와요.</Text>
+      ) : null}
 
       {voice === 'custom' ? (
         <View style={styles.customBox}>
@@ -160,6 +178,12 @@ const useStyles = makeStyles(({ Role }) => ({
   },
   saveButton: {
     alignSelf: 'flex-end',
+  },
+  lapsed: {
+    marginTop: Space.sm,
+    fontSize: FontSize.caption,
+    lineHeight: 17,
+    color: Role.textMuted,
   },
   previewButton: {
     marginTop: Space.md,

@@ -12,7 +12,8 @@ import { ChecklistItem } from '@/types';
 import { renderAlert, renderReaction, type AlertKind, type AlertVars } from '@/constants/alertVoices';
 import { pickForgetNudge } from '@/utils/forgetNudge';
 import { countRecentForgotten } from '@/utils/forgotten';
-import { scheduleOf, useAppStore } from '@/store';
+import { scheduleOf, useAppStore, effectiveVoice } from '@/store';
+import type { AlertVoiceId } from '@/types';
 import {
   DEPARTURE_ALERT_PREFIX, currentWindow, formatHm, holidayOn, isUnansweredHoliday, nextDeparture, oneOffAlertId,
   planDepartureAlerts, withIeyo, type DepartureSchedule,
@@ -104,14 +105,16 @@ export interface NightlyHoliday {
 // 백그라운드에서 불려도 호출하는 쪽이 이미 store를 읽고 있어 복원된 뒤다.
 // departureTime: 이 알림이 말하는 출발 시각 ({출발}) — 없으면 지금 감시 중인 출발(출발 시각이 막
 // 지나 아직 집에 있어도 그 외출이다), 그것도 없으면 다음 외출.
-function voiceText(kind: AlertKind, vars: Omit<AlertVars, 'departureTime'>, departureTime?: string) {
+// voiceOverride: 이 말투로 (설정 화면 맛보기 — 아직 안 산 캐릭터도 들어 볼 수 있게)
+function voiceText(kind: AlertKind, vars: Omit<AlertVars, 'departureTime'>, departureTime?: string, voiceOverride?: AlertVoiceId) {
   const state = useAppStore.getState();
   const s = state.userSettings;
   const schedule = scheduleOf(state);
   const now = new Date();
   const ref = currentWindow(schedule, now)?.departure ?? nextDeparture(schedule, now);
   const time = departureTime ?? (ref ? formatHm(ref) : s.departureTime);
-  return renderAlert(kind, s.alertVoice, s.customAlertText, { ...vars, departureTime: time });
+  // 고른 캐릭터가 잠겨 있으면(구독이 끝남) 기본 말투로 — 고른 설정은 그대로 둔다 (billing/entitlements.ts)
+  return renderAlert(kind, voiceOverride ?? effectiveVoice(state), s.customAlertText, { ...vars, departureTime: time });
 }
 
 // 반복 놓침 짚기 (docs/캐릭터-설계.md 5.2) — 오늘 울리는 출발 전·마지막 확인 알림의 제목만 바꾼다.
@@ -130,7 +133,7 @@ function forgetNudgeFor(date: string, unchecked?: readonly string[]): { label: s
   if (!nudge) return null;
   return {
     label: nudge.label,
-    title: renderReaction('repeatForget', state.userSettings.alertVoice, { items: [nudge.label], times: nudge.times }),
+    title: renderReaction('repeatForget', effectiveVoice(state), { items: [nudge.label], times: nudge.times }),
   };
 }
 
@@ -151,8 +154,9 @@ let alertQueue: Promise<void> = Promise.resolve();
 
 // 말투 서명 — 예약 알림은 예약할 때 문구가 고정되므로, 말투가 바뀌면 다시 예약해야 한다.
 function voiceSignature(): string {
-  const s = useAppStore.getState().userSettings;
-  return `${s.alertVoice}|${s.customAlertText}`;
+  const state = useAppStore.getState();
+  // 실제로 쓸 말투로 — 구독이 끝나 기본 말투가 되면 예약된 문구도 다시 건다
+  return `${effectiveVoice(state)}|${state.userSettings.customAlertText}`;
 }
 
 // 꼭 챙김 항목은 "(꼭)"을 붙인다 — 물건을 말하는 알림은 받은 목록을 sortByUrgency로 다시 세워 꼭 챙김을 맨 앞에 둔다.
@@ -204,7 +208,7 @@ function nightlyContent(entry: NightlyEntry) {
 // 새 알림은 만들지 않는다 — 그날 밤 알림을 건너뛰면 칭찬도 없다 (다 챙김 배너의 "N일째"는 그대로 보인다).
 function streakLine(entry: NightlyEntry): string {
   if (!entry.streak) return '';
-  return `${renderReaction('streak', useAppStore.getState().userSettings.alertVoice, { days: entry.streak })}\n`;
+  return `${renderReaction('streak', effectiveVoice(useAppStore.getState()), { days: entry.streak })}\n`;
 }
 
 function nightlyBase(entry: NightlyEntry) {
@@ -398,7 +402,8 @@ export const NotificationService = {
   },
 
   // 예약해 둔 출발 알림이 울렸으면 거기서 짚은 물건을 기록한다 — 예약 알림은 울린 때를 직접 알 수 없어서,
-  // 앱 복귀·출발 시각 백그라운드 확인에서 떠 있는 알림을 보고 기록한다.
+  // 앱 복귀·출발 시각 백그라운드 확인에서 떠 있는 알림을 보고 기록한다. 누르거나 밀어서 지운 때는
+  // handleNotificationEvent가 기록한다.
   async recordDisplayedNudge(): Promise<void> {
     const today = getTodayString();
     const shown = (await notifee.getDisplayedNotifications()).find(
@@ -603,9 +608,10 @@ export const NotificationService = {
   },
 
   // 설정의 [미리 받아 보기] — 고른 말투로 "아 맞다" 알림이 어떻게 오는지 실제 알림으로 보여준다.
-  async previewVoice(): Promise<void> {
+  // voice를 주면 그 말투로 (결제 화면의 맛보기), 없으면 지금 쓰는 말투로
+  async previewVoice(voice?: AlertVoiceId): Promise<void> {
     const sample = ['우산', '노트북', '충전기'];
-    const text = voiceText('urgent', { items: sample, count: sample.length });
+    const text = voiceText('urgent', { items: sample, count: sample.length }, undefined, voice);
     await notifee.displayNotification({
       id:    'voice-preview',
       title: text.title,
@@ -647,6 +653,15 @@ export async function handleNotificationEvent(
   detail: { notification?: { id?: string; data?: Record<string, unknown> }; pressAction?: { id?: string } }
 ): Promise<void> {
   const { EventType } = await import('@notifee/react-native');
+
+  // 반복 놓침을 짚은 출발 알림을 눌렀거나 밀어서 지웠으면 — 본 것이니 기록한다 (같은 물건 7일에 한 번)
+  const nudge = detail.notification?.data?.nudge;
+  if ((type === EventType.PRESS || type === EventType.DISMISSED || type === EventType.ACTION_PRESS) &&
+      typeof nudge === 'string' && detail.notification?.data?.date === getTodayString()) {
+    const { whenHydrated } = await import('@/store');
+    await whenHydrated();
+    recordShownNudge(nudge);
+  }
 
   // 알람 — 울리기 시작함 / 알람 알림 탭 / [5분 뒤]·[끄기]. 앱이 꺼진 채 눌러도 처리되게 복원을 기다린다.
   const notificationId = detail.notification?.id;

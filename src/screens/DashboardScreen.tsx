@@ -6,7 +6,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PURPOSES, detectPurposeFromEvents, findMatchingEvent, untaggedEvents } from '../constants/purposes';
 import { FontSize, Radius, Space, makeStyles, useTheme } from '../constants/theme';
-import { scheduleOf, taggedPurposes, useAppStore } from '../store';
+import { canUseFeature, scheduleOf, taggedPurposes, useAppStore } from '../store';
 import { DirectionsService } from '../services/directions/DirectionsService';
 import { buildSuggestions, type AiSuggestion } from '../services/ai/hints';
 import { pickNextPlaceEvent } from '../utils/directions';
@@ -297,7 +297,11 @@ export function DashboardScreen({ navigation }: NativeStackScreenProps<RootStack
           variant="text"
           size="sm"
           icon={<Luggage size={14} color={Role.actionText} />}
-          onPress={() => setTripSheet({ tripId: null })}
+          // 무료 한도면 결제 화면 — 이미 있는 여행은 위 줄에서 그대로 열고 고친다
+          onPress={() => {
+            if (canUseFeature(useAppStore.getState(), 'trips.create')) setTripSheet({ tripId: null });
+            else useAppStore.getState().openPaywall('trips.create');
+          }}
           style={styles.tripLink}
         />
 

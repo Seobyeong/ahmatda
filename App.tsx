@@ -10,7 +10,7 @@ import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { NotificationService, handleNotificationEvent } from '@/services/notification/NotificationService';
 import { WifiMonitorService } from '@/services/wifi/WifiMonitorService';
 import { BackgroundTaskService } from '@/services/backgroundTask/BackgroundTaskService';
-import { scheduleOf, useAppStore, whenHydrated } from '@/store';
+import { effectiveVoice, scheduleOf, useAppStore, whenHydrated } from '@/store';
 import { currentDepartureLabel } from '@/utils/schedule';
 import { buildDepartureSnapshot, type DepartureSnapshot } from '@/utils/departureSnapshot';
 import { consumeLeaveNonce, setWidgetSnapshot } from './modules/ahmatda-widget';
@@ -23,6 +23,7 @@ import { NightlyService } from '@/services/nightly/NightlyService';
 import { OutingLog } from '@/services/nightly/outingLog';
 import { AlarmService } from '@/services/alarm/AlarmService';
 import { AlarmOverlay } from '@/components/AlarmOverlay';
+import { PaywallSheet } from '@/components/PaywallSheet';
 import { HolidayService } from '@/services/holiday/HolidayService';
 // 집 지오펜스 태스크 정의 — TaskManager.defineTask는 번들 최상위에서 돌아야 한다
 // (앱이 화면 없이 백그라운드로 깨어나도 태스크가 정의돼 있게). import만으로 정의된다.
@@ -44,6 +45,8 @@ notifee.onBackgroundEvent(async ({ type, detail }) => {
 // 1분마다 시계가 도는데(제목의 "오늘/내일"), App 전체가 다시 그려지지 않게 따로 둔다.
 function DepartureStatusSync() {
   const userSettings = useAppStore(state => state.userSettings);
+  // 실제로 쓰는 말투 — 구독이 끝나 기본 말투가 되면 예약된 알림 문구도 바꾼다
+  const voice = useAppStore(effectiveVoice);
   const exactAlarmEpoch = useExactAlarmEpoch();
   const scheduleJson = useAppStore(state => JSON.stringify(scheduleOf(state)));
   // 앱 밖 표시(출발 알림·잠금화면·홈 위젯)에 쓰이는 요약만 문자열로 구독한다 —
@@ -84,13 +87,14 @@ function DepartureStatusSync() {
     NotificationService.scheduleDepartureAlert(schedule, snapshot);
     NotificationService.updateDepartureStatus(schedule, snapshot);
   }, [userSettings.onboarded, scheduleJson, userSettings.alertPreference, snapshotJson,
-      userSettings.alertVoice, userSettings.customAlertText, exactAlarmEpoch]);
+      voice, userSettings.customAlertText, exactAlarmEpoch]);
 
   return null;
 }
 
 export default function App() {
   const userSettings   = useAppStore(state => state.userSettings);
+  const voice = useAppStore(effectiveVoice);
   // 자기 전 정리 알림의 "다음 외출: …" 한 줄이 이것들로 정해진다 — 바뀌면 다시 계획한다.
   const permanentRoutines = useAppStore(state => state.permanentRoutines);
   const alarms = useAppStore(state => state.alarms);
@@ -145,6 +149,8 @@ export default function App() {
     const appStateSub = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
         whenHydrated().then(() => AlarmService.checkRinging()).catch(() => {});
+        // 자리를 비운 사이 울린 출발 알림이 반복 놓침을 짚었으면 기록한다
+        whenHydrated().then(() => NotificationService.recordDisplayedNudge()).catch(() => {});
         applyWidgetChecks().catch(() => {});
         syncWalkingDetection();
         HomeGeofence.sync();
@@ -218,7 +224,7 @@ export default function App() {
     userSettings.disabledWeatherItems, userSettings.disabledPurposeItems, userSettings.customKeywords,
     userSettings.commuteMode, permanentRoutines,
     // 알림 말투가 바뀌면 예약된 정리 알림 문구도 바꾼다.
-    userSettings.alertVoice, userSettings.customAlertText,
+    voice, userSettings.customAlertText,
     // 여행 짐 — 출발 전날 밤 알림에 남은 짐 수가 들어간다
     tripsSignature,
     // 정확한 알람 권한이 바뀌면 예약 방식을 바꿔 다시 건다
@@ -279,6 +285,7 @@ export default function App() {
         <StatusBar style="auto" />
         <AppNavigator />
         <AlarmOverlay />
+        <PaywallSheet />
         <DepartureStatusSync />
       </SafeAreaProvider>
     </ErrorBoundary>

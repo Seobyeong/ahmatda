@@ -5,7 +5,7 @@ import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-spe
 import { PURPOSES } from '../../constants/purposes';
 import { renderReaction } from '../../constants/alertVoices';
 import { FontSize, Radius, Space, makeStyles, useTheme } from '../../constants/theme';
-import { scheduleOf, useAppStore } from '../../store';
+import { effectiveVoice, scheduleOf, useAppStore } from '../../store';
 import { packedStreak, STREAK_SHOW_FROM } from '../../utils/streak';
 import { ChecklistItem } from '../../components/ChecklistItem';
 import { Mascot } from '../../components/Mascot';
@@ -31,7 +31,7 @@ function DoneBanner({ celebrate }: { celebrate: boolean }) {
   // 고른 말투로 칭찬 — 꼭 챙김 항목이 있으면 그 이름을 넣어서 (docs/캐릭터-설계.md 5.1)
   const praise = useAppStore((s) => {
     const essentials = s.checklist.filter((i) => i.essential && i.checked).map((i) => i.label);
-    return renderReaction(essentials.length > 0 ? 'praiseEssential' : 'praise', s.userSettings.alertVoice, { items: essentials });
+    return renderReaction(essentials.length > 0 ? 'praiseEssential' : 'praise', effectiveVoice(s), { items: essentials });
   });
   const scale = useRef(new Animated.Value(celebrate ? 0.85 : 1)).current;
   useEffect(() => {

@@ -1,5 +1,5 @@
 import { Pressable, Text, View } from 'react-native';
-import { CircleCheck } from 'lucide-react-native';
+import { CircleCheck, Lock } from 'lucide-react-native';
 import { FontSize, Radius, makeStyles, useTheme } from '../constants/theme';
 import type { Choice } from '../constants/preferences';
 
@@ -26,13 +26,19 @@ export function ChoiceList<T extends string>({ choices, value, onChange }: Choic
             onPress={() => onChange(choice.value)}
             accessibilityRole="radio"
             accessibilityState={{ checked: selected }}
-            accessibilityLabel={`${choice.label}. ${choice.description}`}
+            accessibilityLabel={`${choice.label}${choice.locked ? ', 플러스' : ''}. ${choice.description}`}
           >
             <View style={styles.textArea}>
               <Text style={[styles.label, selected && styles.labelSelected]}>{choice.label}</Text>
               <Text style={styles.description}>{choice.description}</Text>
             </View>
-            {selected ? <CircleCheck size={20} color={Role.actionText} /> : <View style={styles.iconSpace} />}
+            {selected ? (
+              <CircleCheck size={20} color={Role.actionText} />
+            ) : choice.locked ? (
+              <Lock size={18} color={Role.textMuted} />
+            ) : (
+              <View style={styles.iconSpace} />
+            )}
           </Pressable>
         );
       })}

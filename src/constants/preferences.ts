@@ -7,6 +7,7 @@ export interface Choice<T extends string> {
   value: T;
   label: string;
   description: string;
+  locked?: boolean; // 플러스·단품으로 열리는 것 — 자물쇠를 달고, 누르면 고르는 대신 결제 화면 (ChoiceList 호출부가 처리)
 }
 
 export const ALERT_PREFERENCE_CHOICES: Choice<AlertPreference>[] = [

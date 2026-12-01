@@ -18,11 +18,22 @@ import { NightlyService } from '../services/nightly/NightlyService';
 import { OutingLog } from '../services/nightly/outingLog';
 import { WifiMonitorService } from '../services/wifi/WifiMonitorService';
 import { useAppStore } from '../store';
+import { BILLING_TEST } from '../services/billing/entitlements';
 import { HomecomingService } from '../services/homecoming/HomecomingService';
 import { calcPerceivedTemp, formatPerceivedFormula, getEffectiveDelta, getExposureAdjust } from '../utils/temperature';
 import {
   clearMotionRecords, getStillStarts, getVehicleStarts, getWalkingStarts, hasMotionPermission, isMotionSupported,
 } from '../../modules/ahmatda-motion';
+
+// 권한 흉내 — 스토어 없이 잠금 화면을 확인한다 (docs/결제-잠금-설계.md 2.5).
+// 개발 빌드, 또는 EXPO_PUBLIC_BILLING_TEST=1로 만든 시험용 빌드에서만 — 정식 빌드에서 공짜로 열리면 안 된다.
+// 결제가 연결되면(3단계) 스토어에서 받은 권한이 이걸 덮어쓴다.
+const FAKE_ENTITLEMENTS: Array<[string, string[]]> = [
+  ['무료', []],
+  ['플러스', ['plus']],
+  ['가족', ['plus', 'family']],
+  ['엄마 단품', ['character_mom']],
+];
 
 interface Props {
   visible: boolean;
@@ -149,6 +160,7 @@ async function collect(): Promise<Section[]> {
 export function DiagnosticsModal({ visible, onClose }: Props) {
   const { Colors } = useTheme();
   const styles = useStyles();
+  const entitlementKey = useAppStore((s) => s.entitlements.active.join(','));
   const [sections, setSections] = useState<Section[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -228,6 +240,26 @@ export function DiagnosticsModal({ visible, onClose }: Props) {
           </Pressable>
         </View>
 
+        {BILLING_TEST ? (
+          <View style={styles.actions}>
+            {FAKE_ENTITLEMENTS.map(([label, active]) => {
+              const on = entitlementKey === [...active].sort().join(',');
+              return (
+                <Pressable
+                  key={label}
+                  style={[styles.action, !on && styles.actionOff]}
+                  onPress={() => useAppStore.getState().setEntitlements(active, { fake: true })}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                  accessibilityLabel={`권한 흉내: ${label}`}
+                >
+                  <Text style={styles.actionText}>권한: {label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
+
         {sections === null ? (
           <ActivityIndicator style={styles.loading} color={Colors.indigoText} />
         ) : (
@@ -256,6 +288,7 @@ const useStyles = makeStyles(({ Colors }) => ({
   title: { fontSize: FontSize.heading, fontWeight: '700', color: Colors.slate800 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 16, marginBottom: 8 },
   action: { backgroundColor: Colors.indigo600, borderRadius: Radius.pill, paddingVertical: 8, paddingHorizontal: 12, margin: 4 },
+  actionOff: { backgroundColor: Colors.slate400 },
   actionText: { color: Colors.onColor, fontSize: FontSize.caption, fontWeight: '600' },
   loading: { marginTop: 40 },
   content: { padding: 16, paddingBottom: 48 },
