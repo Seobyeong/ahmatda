@@ -8,6 +8,7 @@ import { PURPOSES, detectPurposeFromEvents, findMatchingEvent, untaggedEvents } 
 import { FontSize, Radius, Space, makeStyles, useTheme } from '../constants/theme';
 import { canUseFeature, scheduleOf, taggedPurposes, useAppStore } from '../store';
 import { DirectionsService } from '../services/directions/DirectionsService';
+import { estimatePlaceWalk, type PlaceWalk } from '../services/walk/PlaceWalkService';
 import { buildSuggestions, type AiSuggestion } from '../services/ai/hints';
 import { pickNextPlaceEvent } from '../utils/directions';
 import { parseEventTime, toDateString } from '../utils/time';
@@ -175,6 +176,31 @@ export function DashboardScreen({ navigation }: NativeStackScreenProps<RootStack
   // 현재 시각으로 다시 고른다 — 이미 시작한 일정은 길찾기 대상에서 빠진다.
   const nextPlaceEvent = pickNextPlaceEvent(todayEvents, parseEventTime(now.toISOString()));
 
+  // 걸어서 몇 분·언제 나가면 되나 (내 걸음 속도, utils/walkSpeed.ts) — 걸어갈 거리일 때만
+  const transitRoute = useAppStore((s) => s.transitRoute);
+  const [placeWalk, setPlaceWalk] = useState<{ key: string; walk: PlaceWalk } | null>(null);
+  const placeKey = nextPlaceEvent?.location ? `${nextPlaceEvent.time}|${nextPlaceEvent.location}` : null;
+  // 이동했을 수 있으니 10분마다 지금 위치로 다시 계산한다 (좌표 변환은 기억해 둔 것을 쓴다)
+  const walkBucket = Math.floor(now.getTime() / (10 * 60 * 1000));
+  useEffect(() => {
+    if (!placeKey || !nextPlaceEvent?.location) return;
+    let cancelled = false;
+    estimatePlaceWalk(nextPlaceEvent.location, nextPlaceEvent.time, transitRoute)
+      .then((walk) => {
+        if (!cancelled) setPlaceWalk(walk ? { key: placeKey, walk } : null);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+    // nextPlaceEvent는 렌더마다 새 객체라 키로만 다시 계산한다
+  }, [placeKey, transitRoute, walkBucket]);
+  const walk = placeWalk && placeWalk.key === placeKey ? placeWalk.walk : null;
+  const nowHm = parseEventTime(now.toISOString());
+  const walkLine = walk
+    ? `걸어서 약 ${walk.minutes}분 · ${walk.leaveAt && walk.leaveAt > nowHm ? `${walk.leaveAt}엔 나가요` : '지금 나서야 해요'}`
+    : null;
+
   const handleOpenDirections = async () => {
     if (!nextPlaceEvent?.location) return;
     const opened = await DirectionsService.openPlace(userSettings.mapApp, nextPlaceEvent.location);
@@ -239,6 +265,15 @@ export function DashboardScreen({ navigation }: NativeStackScreenProps<RootStack
               <Text style={styles.lightRowTitle} numberOfLines={1}>
                 {nextPlaceEvent.time} · {nextPlaceEvent.title}
               </Text>
+              {walkLine ? (
+                <Text
+                  style={styles.lightRowWalk}
+                  numberOfLines={1}
+                  accessibilityLabel={`${walkLine}${walk?.personal ? ', 내 걸음 기준' : ', 보통 걸음 기준'}`}
+                >
+                  {walkLine}
+                </Text>
+              ) : null}
               <Text style={styles.lightRowSub} numberOfLines={1}>
                 {nextPlaceEvent.location}
               </Text>
@@ -462,6 +497,12 @@ const useStyles = makeStyles(({ Role }) => ({
     fontSize: FontSize.body,
     fontWeight: '600',
     color: Role.text,
+  },
+  lightRowWalk: {
+    marginTop: 2,
+    fontSize: FontSize.label,
+    fontWeight: '600',
+    color: Role.actionText,
   },
   lightRowSub: {
     marginTop: 2,

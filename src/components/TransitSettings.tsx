@@ -1,7 +1,7 @@
 // 버스 정류장 등록 (설정 > 버스) — docs/경로-기억-설계.md 10장
 // 흐름: 집 근처 정류장 고르기 → 타는 노선 고르기(여러 개) → 도보 시간 확인. 앱이 먼저 제안하고
 // 사용자는 확인·수정만 한다(제품 원칙 2). 저장하는 건 정류장·노선 id와 도보 시간 숫자뿐이다.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View, type StyleProp, type TextStyle } from 'react-native';
 import * as Location from 'expo-location';
 import { Check } from 'lucide-react-native';
@@ -11,6 +11,8 @@ import { Button } from './ui';
 import { HomeGeofence } from '../services/departure/homeGeofence';
 import { TransitKeyError, TransitService, type NearbyStop } from '../services/transit/TransitService';
 import { estimateWalkSec, formatDuration, typicalWalkSec, worstWalkSec, type TransitLine } from '../services/transit/transit';
+import { myWalkSpeed } from '../services/walk/PlaceWalkService';
+import { speedVsStandardPct } from '../utils/walkSpeed';
 
 type Step =
   | { kind: 'idle' }
@@ -43,6 +45,19 @@ export function TransitSettings({ titleStyle }: { titleStyle: StyleProp<TextStyl
   const styles = useStyles();
   const { Role } = useTheme();
   const route = useAppStore((s) => s.transitRoute);
+  // 내 걸음 — 정류장 기록이 3번 모이면 보통 걸음과 비교해 보여 준다 (다음 장소까지 시간에 쓴다)
+  const [speedPct, setSpeedPct] = useState<number | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    myWalkSpeed(route)
+      .then((s) => {
+        if (!cancelled) setSpeedPct(s === null ? null : speedVsStandardPct(s));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [route]);
   const setTransitRoute = useAppStore((s) => s.setTransitRoute);
   const showToast = useAppStore((s) => s.showToast);
   const [step, setStep] = useState<Step>({ kind: 'idle' });
@@ -123,6 +138,11 @@ export function TransitSettings({ titleStyle }: { titleStyle: StyleProp<TextStyl
             정류장까지 평소 {formatDuration(typicalWalkSec(route))} · 느린 날 {formatDuration(worstWalkSec(route))}
             {route.walkSamplesSec.length > 0 ? ` (기록 ${route.walkSamplesSec.length}번)` : ' (거리로 추정)'}
           </Text>
+          {speedPct !== null ? (
+            <Text style={styles.sub}>
+              내 걸음: {Math.abs(speedPct) < 5 ? '보통 걸음' : `보통보다 ${Math.abs(speedPct)}% ${speedPct > 0 ? '빠름' : '느림'}`} — 일정 장소까지 걷는 시간에 써요
+            </Text>
+          ) : null}
           <View style={styles.actions}>
             <Button size="sm" variant="soft" pill label="다시 등록" onPress={findStops} />
             <Button
